@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>위약금 계산기</title>
+<style>
+:root{
+  --bg:#f4f6f9;--white:#ffffff;--border:#e2e8f0;--border2:#cbd5e1;
+  --text:#1e293b;--text2:#475569;--text3:#94a3b8;
+  --blue:#2563eb;--blue-light:#eff6ff;--blue-mid:#dbeafe;
+  --green:#16a34a;--green-light:#f0fdf4;
+  --orange:#ea580c;--red:#dc2626;--red-light:#fef2f2;--yellow:#d97706;--yellow-light:#fffbeb;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+  --radius:12px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;-webkit-text-size-adjust:100%;padding-bottom:40px;}
+.nav{background:var(--white);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;height:52px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow);}
+.nav-brand{display:flex;align-items:center;gap:10px;}
+.nav-brand .icon{width:30px;height:30px;background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.nav-brand span{font-size:15px;font-weight:700;}
+.nav a{font-size:12px;color:var(--text2);text-decoration:none;}
+.main{padding:16px;max-width:1100px;margin:0 auto;}
+.layout{display:grid;grid-template-columns:1fr;gap:14px;}
+@media(min-width:900px){.layout{grid-template-columns:1fr 1fr;align-items:start;}.out-col{position:sticky;top:66px;}}
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;}
+.card-title{font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
+.card-title .sub{font-size:12px;font-weight:400;color:var(--text3);}
+.btn{border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.btn-primary{background:var(--blue);color:#fff;padding:10px 16px;font-size:14px;}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);padding:7px 12px;font-size:13px;}
+.btn-del{background:transparent;color:var(--red);border:1px solid #fecaca;padding:5px 10px;font-size:12px;}
+.btn-add{width:100%;background:var(--blue-light);color:var(--blue);border:1.5px dashed var(--blue);padding:12px;font-size:14px;}
+.f{margin-bottom:10px;}
+.f>label.l{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px;}
+input[type=text],input[type=number],input[type=date],select{width:100%;border:1px solid var(--border2);border-radius:8px;padding:9px 10px;font-size:15px;font-family:inherit;color:var(--text);background:var(--white);}
+input:focus,select:focus{outline:2px solid var(--blue-mid);border-color:var(--blue);}
+.chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{border:1px solid var(--border2);background:var(--white);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--text2);}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff;}
+.ck{display:flex;align-items:flex-start;gap:8px;font-size:14px;padding:6px 0;cursor:pointer;line-height:1.4;}
+.ck input{width:18px;height:18px;margin-top:1px;flex-shrink:0;accent-color:var(--blue);}
+.hint{font-size:12px;color:var(--text3);margin-top:3px;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.info{border-radius:8px;padding:9px 11px;font-size:13px;line-height:1.55;margin-bottom:10px;}
+.info.blue{background:var(--blue-light);color:#1e3a8a;}
+.info.orange{background:#fff7ed;color:#9a3412;}
+.info.green{background:var(--green-light);color:#14532d;}
+.dev{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;background:#fbfcfe;}
+.dev-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.dev-head b{font-size:14px;}
+.succ{border-left:3px solid var(--orange);padding-left:10px;margin:4px 0 10px;}
+/* 결과 */
+.res-dev{border-bottom:1px dashed var(--border);padding:10px 0;font-size:13px;line-height:1.7;}
+.res-dev:last-of-type{border-bottom:none;}
+.res-dev .nm{font-weight:700;font-size:14px;}
+.res-dev .amt{float:right;font-weight:800;color:var(--blue);font-size:15px;}
+.res-dev .muted{color:var(--text3);}
+.total{background:var(--blue-light);border-radius:10px;padding:12px;margin-top:8px;font-size:14px;line-height:1.8;}
+.total .big{font-size:22px;font-weight:800;color:var(--blue);}
+.out{margin-top:14px;}
+.out-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.out-head h3{font-size:14px;font-weight:700;}
+.out-body{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;word-break:keep-all;}
+.empty{color:var(--text3);font-size:13px;}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:200;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-brand"><div class="icon">🧮</div><span>위약금 계산기</span></div>
+  <a href="../merchant-reply/">답장 도구 →</a>
+</nav>
+<main class="main">
+  <div class="info blue">남은 <b>출금 횟수</b> × 월 렌탈료로 <b>장비마다 따로</b> 계산합니다 (태블릿은 남은 렌탈료). 입력값은 저장되지 않아요(새로고침하면 지워짐).</div>
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div class="card-title">기본 정보</div>
+        <div class="f"><label class="l">상호 (메모용, 선택)</label><input type="text" id="name" placeholder="예: ○○식당"></div>
+        <div class="f"><label class="l">해지 기준일</label><input type="date" id="base"><div class="hint">이 날짜까지 출금일이 온 회차는 낸 것으로 봅니다 (당일 포함).</div></div>
+        <label class="ck"><input type="checkbox" id="closed"> 이미 폐업 (세금계산서 발행 불가 → 부가세 제외 금액으로 계산)</label>
+        <div class="f" style="margin-top:6px"><label class="l">CMS 미납금 (원, 없으면 비워두기)</label><input type="number" id="cms" inputmode="numeric" placeholder="0"></div>
+        <div class="row2" style="grid-template-columns:1fr 1fr">
+          <div class="f"><label class="l">수리비·파손 청구 (원, 선택)</label><input type="number" id="repair" inputmode="numeric" placeholder="0"></div>
+          <div class="f"><label class="l">내용</label><input type="text" id="repairNote" placeholder="예: 액정파손"></div>
+        </div>
+        <div class="hint" style="margin-top:-4px">파손은 제조사에 수리 금액 확인 후 넣으세요. 할인·감면은 일단 그대로 안내 후 상황에 따라.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">장비 <span class="sub">단말기·포스·태블릿·CCTV 따로</span></div>
+        <div id="devs"></div>
+        <button type="button" class="btn btn-add" id="addDev">＋ 장비 추가</button>
+      </div>
+    </div>
+    <div class="out-col">
+      <div class="card">
+        <div class="card-title">계산 결과</div>
+        <div id="warn"></div>
+        <div id="res"><div class="empty">장비의 월 렌탈료와 첫 출금일을 넣으면 계산됩니다.</div></div>
+        <div id="outs"></div>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KINDS=['단말기','포스','태블릿','CCTV','기타'];
+const TERMS=[36,24,48];
+let devs=[];let seq=0;
+
+/* ---------- 날짜 ---------- */
+function pad(n){return String(n).padStart(2,'0');}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parseD(s){if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const [y,m,d]=s.split('-').map(Number);const r=new Date(y,m-1,d);return isNaN(r)?null:r;}
+function lastDay(y,m){return new Date(y,m+1,0).getDate();}
+function todayStr(){return ymd(new Date());}
+function fmtD(d){return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate());}
+/* 출금 일정: 첫 출금일의 달부터 매월 payDay(말일 보정)에 total회 */
+function schedule(first,payDay,total){
+  const out=[];
+  for(let i=0;i<total;i++){
+    const y=first.getFullYear(),m=first.getMonth()+i;
+    const yy=y+Math.floor(m/12),mm=((m%12)+12)%12;
+    out.push(new Date(yy,mm,Math.min(payDay,lastDay(yy,mm))));
+  }
+  return out;
+}
+function won(n){return Math.round(n).toLocaleString('ko-KR')+'원';}
+
+/* ---------- 장비 ---------- */
+function newDev(prev){
+  return {id:++seq,kind:prev?'':'단말기',etc:'',own:'pen',rent:'',vat:true,term:36,termEtc:'',alignTo:'',
+    first:'',payDay:prev?prev.payDay:'',remain:'',
+    succ:false,succDates:[''],pcs:[]};
+}
+function devName(d,i){return d.kind==='기타'?(d.etc||'기타'):(d.kind||('장비 '+(i+1)));}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+const OWNER=['최초 계약자','2번째','3번째','4번째','5번째','6번째'];
+
+function renderDevs(){
+  $('devs').innerHTML=devs.map((d,i)=>{
+    const termIsEtc=d.term==='etc';const termAlign=d.term==='align';
+    const others=devs.filter(o=>o.id!==d.id&&o.own!=='buy');
+    let h='<div class="dev" data-id="'+d.id+'">'
+    +'<div class="dev-head"><b>장비 '+(i+1)+'</b>'+(devs.length>1?'<button type="button" class="btn btn-del" data-del="'+d.id+'">삭제</button>':'')+'</div>'
+    +'<div class="f"><label class="l">종류</label><div class="chips">'+KINDS.map(k=>'<button type="button" class="chip'+(d.kind===k?' on':'')+'" data-f="kind" data-v="'+k+'">'+k+'</button>').join('')+'</div></div>'
+    +(d.kind==='기타'?'<div class="f"><label class="l">장비 이름</label><input type="text" data-f="etc" value="'+esc(d.etc)+'" placeholder="예: 키오스크"></div>':'')
+    +(d.kind==='태블릿'?'<div class="info blue">태블릿은 구매 장비(선납 10% 후 나머지를 렌탈료로 나눠 냄, 점주님 소유)라 위약금이 아니라 <b>남은 렌탈료</b>로 계산해요.<br>중간에 몇 대만 추가했으면 — 기존 계약에 <b>합쳤으면</b> 이 줄의 「중간에 금액 바뀜」에 합친 금액을, <b>따로 계약</b>했으면 「＋ 장비 추가」로 새 줄을 만드세요.</div>':'')
+    +'<div class="f"><label class="l">계산 방식 <span class="hint">(회사 기준이 애매한 장비는 담당자가 골라 주세요)</span></label><div class="chips">'
+      +[['pen','위약금'],['rest','남은 렌탈료'],['buy','구매 (0원)']].map(([v,l])=>'<button type="button" class="chip'+(d.own===v?' on':'')+'" data-f="own" data-v="'+v+'">'+l+'</button>').join('')+'</div></div>';
+    if(d.own==='buy')return h+'<div class="info green" style="margin:0">구매한 장비는 위약금 계산에서 빠집니다.</div></div>';
+    h+='<div class="f"><label class="l">월 렌탈료 (원, 이 가맹점 처음 금액)</label><input type="number" inputmode="numeric" data-f="rent" value="'+esc(d.rent)+'" placeholder="예: 33000"></div>'
+    +'<label class="ck"><input type="checkbox" data-f="vat"'+(d.vat?' checked':'')+'> 렌탈료는 부가세 포함 금액</label>'
+    // 금액 변경
+    +'<div class="f" style="margin-top:6px"><label class="l">중간에 금액 바뀜</label>'
+      +d.pcs.map((p,j)=>'<div class="row2" style="grid-template-columns:1fr 1fr auto;margin-bottom:6px">'
+        +'<input type="date" data-arr="pcs" data-i="'+j+'" data-k="date" value="'+esc(p.date)+'" title="이 날짜 출금부터">'
+        +'<input type="number" inputmode="numeric" data-arr="pcs" data-i="'+j+'" data-k="rent" value="'+esc(p.rent)+'" placeholder="바뀐 월 금액">'
+        +'<button type="button" class="btn btn-del" data-rm="pcs" data-i="'+j+'">✕</button></div>').join('')
+      +'<button type="button" class="btn btn-ghost" data-addarr="pcs">＋ 금액 변경 추가</button>'
+      +(d.pcs.length?'<div class="hint">날짜 = 이 날짜 이후 출금부터 바뀐 금액 적용</div>':'')+'</div>'
+    // 약정
+    +'<div class="f"><label class="l">약정 기간</label><div class="chips">'
+      +TERMS.map(t=>'<button type="button" class="chip'+(+d.term===t?' on':'')+'" data-f="term" data-v="'+t+'">'+t+'개월</button>').join('')
+      +'<button type="button" class="chip'+(termIsEtc?' on':'')+'" data-f="term" data-v="etc">직접</button>'
+      +(others.length?'<button type="button" class="chip'+(termAlign?' on':'')+'" data-f="term" data-v="align">다른 장비 약정 끝에 맞춤</button>':'')+'</div>'
+      +(termIsEtc?'<input type="number" inputmode="numeric" data-f="termEtc" value="'+esc(d.termEtc)+'" placeholder="개월 수" style="margin-top:6px">':'')
+      +(termAlign?'<select data-f="alignTo" style="margin-top:6px"><option value="">어느 장비에 맞출까요?</option>'
+        +others.map(o=>'<option value="'+o.id+'"'+(+d.alignTo===o.id?' selected':'')+'>장비 '+(devs.indexOf(o)+1)+' '+esc(devName(o,devs.indexOf(o)))+'</option>').join('')+'</select>'
+        +'<div class="hint">중간에 추가한 장비가 기존 장비 약정 끝나는 날까지만 가는 경우</div>':'')+'</div>'
+    // 승계
+    +'<label class="ck"><input type="checkbox" data-f="succ"'+(d.succ?' checked':'')+'> 사업자변경(승계)으로 이어서 계약한 장비</label>'
+    +(d.succ?'<div class="succ"><div class="info orange" style="margin:4px 0 8px">승계는 새 약정이 아니에요. 여러 번 승계됐으면 <b>맨 처음 계약자의 첫 출금일</b>부터 셉니다.</div>'
+      +'<div class="f"><label class="l">사업자 변경일 (선택, 순서대로 — 넣으면 계약자별 납부 횟수를 나눠 보여줌)</label>'
+      +d.succDates.map((s,j)=>'<div class="row2" style="grid-template-columns:auto 1fr auto;align-items:center;margin-bottom:6px"><span class="hint" style="margin:0">'+(j+1)+'차 변경</span>'
+        +'<input type="date" data-arr="succDates" data-i="'+j+'" value="'+esc(s)+'">'
+        +'<button type="button" class="btn btn-del" data-rm="succDates" data-i="'+j+'">✕</button></div>').join('')
+      +'<button type="button" class="btn btn-ghost" data-addarr="succDates">＋ 변경일 추가</button></div></div>':'')
+    +'<div class="row2">'
+      +'<div class="f"><label class="l">'+(d.succ?'최초 계약자 첫 출금일':'첫 출금일 (1회차)')+'</label><input type="date" data-f="first" value="'+esc(d.first)+'"></div>'
+      +'<div class="f"><label class="l">매월 출금일</label><input type="number" inputmode="numeric" min="1" max="31" data-f="payDay" value="'+esc(d.payDay)+'" placeholder="첫 출금일 날짜"></div>'
+    +'</div>'
+    +'<div class="f"><label class="l">남은 출금 횟수 직접 입력 (선택)</label><input type="number" inputmode="numeric" data-f="remain" value="'+esc(d.remain)+'" placeholder="비우면 자동 계산"><div class="hint">장비 교체: <b>새 장비</b>면 3년 재약정이라 교체 후 첫 출금일을, <b>중고 장비</b>면 기존 계약 그대로라 원래 첫 출금일을 넣으세요.</div><div class="hint">CMS 내역으로 정확히 알면 넣으세요. 이 값이 자동 계산보다 우선합니다.</div></div>'
+    +'</div>';
+    return h;
+  }).join('');
+}
+function devById(id){return devs.find(d=>d.id===+id);}
+$('devs').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){const id=+del.dataset.del;devs=devs.filter(d=>d.id!==id);devs.forEach(d=>{if(+d.alignTo===id)d.alignTo='';});renderDevs();update();return;}
+  const box=e.target.closest('.dev');if(!box)return;const d=devById(box.dataset.id);
+  const add=e.target.closest('[data-addarr]');
+  if(add){const a=add.dataset.addarr;d[a].push(a==='pcs'?{date:'',rent:''}:'');renderDevs();update();return;}
+  const rm=e.target.closest('[data-rm]');
+  if(rm){d[rm.dataset.rm].splice(+rm.dataset.i,1);if(rm.dataset.rm==='succDates'&&!d.succDates.length)d.succDates.push('');renderDevs();update();return;}
+  const c=e.target.closest('.chip');if(!c)return;
+  const f=c.dataset.f,v=c.dataset.v;
+  if(f==='kind'){d.kind=v;if(d.own!=='buy')d.own=v==='태블릿'?'rest':'pen';}
+  if(f==='own')d.own=v;
+  if(f==='term')d.term=(v==='etc'||v==='align')?v:+v;
+  renderDevs();update();
+});
+function onField(e){
+  const el=e.target;const box=el.closest('.dev');if(!box)return;const d=devById(box.dataset.id);
+  if(el.dataset.arr){const a=d[el.dataset.arr],i=+el.dataset.i;
+    if(el.dataset.k)a[i][el.dataset.k]=el.value;else a[i]=el.value;update();return;}
+  const f=el.dataset.f;if(!f)return;
+  d[f]=el.type==='checkbox'?el.checked:el.value;
+  if(f==='succ')renderDevs();
+  update();
+}
+$('devs').addEventListener('input',onField);
+$('devs').addEventListener('change',e=>{if(e.target.tagName==='SELECT')onField(e);});
+$('addDev').addEventListener('click',()=>{devs.push(newDev(devs[devs.length-1]));renderDevs();update();});
+
+/* ---------- 계산 ---------- */
+function firstOf(d){return parseD(d.first);}
+function payDayOf(d){const f=firstOf(d);return d.payDay!==''?Math.floor(+d.payDay):(f?f.getDate():null);}
+function ownEnd(d,depth){ // 장비 약정 마지막 출금일 (맞춤 장비면 대상 장비 끝)
+  if(depth>5)return null;
+  const f=firstOf(d),pd=payDayOf(d);if(!f||!(pd>=1&&pd<=31))return null;
+  if(d.term==='align'){const o=devById(d.alignTo);return o?ownEnd(o,depth+1):null;}
+  const total=d.term==='etc'?Math.floor(+d.termEtc):+d.term;if(!(total>0))return null;
+  const s=schedule(f,pd,total);return s[s.length-1];
+}
+function rentAt(d,date){ // 그 출금일에 적용되는 월 금액
+  let r=+d.rent;let best=null;
+  d.pcs.forEach(p=>{const pdt=parseD(p.date);if(pdt&&+p.rent>0&&pdt<=date&&(!best||pdt>=best)){best=pdt;r=+p.rent;}});
+  return r;
+}
+function calcDev(d,base,closed){
+  const r={ok:false,own:d.own};
+  if(d.own==='buy')return r;
+  r.rent=+d.rent;
+  if(!(r.rent>0))return r;
+  r.exVat=closed&&d.vat;
+  const conv=x=>r.exVat?Math.round(x/1.1):x;
+  const manual=d.remain!==''&&!isNaN(+d.remain);r.manual=manual;
+  const f=firstOf(d),pd=payDayOf(d);
+  if(f&&pd>=1&&pd<=31){
+    let total;
+    if(d.term==='align'){const end=ownEnd(d,0);if(end){total=0;while(schedule(f,pd,total+1)[total]<=end&&total<600)total++;}}
+    else total=d.term==='etc'?Math.floor(+d.termEtc):+d.term;
+    if(total>0){
+      const s=schedule(f,pd,total);
+      r.total=total;r.sched=s;r.end=s[s.length-1];
+      r.done=s.filter(x=>x<=base).length;
+      r.lastPaid=r.done?s[r.done-1]:null;r.next=s[r.done]||null;
+      if(d.succ){const sds=d.succDates.map(parseD).filter(Boolean).sort((a,b)=>a-b);
+        if(sds.length){const bounds=[...sds,Infinity];let prev=0;r.owners=[];
+          bounds.forEach((b,j)=>{const n=s.filter(x=>x<=base&&x<b).length;r.owners.push(n-prev);prev=n;});}}
+    }
+  }
+  if(manual){
+    r.remain=Math.max(0,Math.floor(+d.remain));
+    r.unitNow=conv(rentAt(d,base));r.penalty=r.unitNow*r.remain;
+  }else if(r.sched){
+    r.remain=r.total-r.done;
+    const rest=r.sched.slice(r.done);
+    r.units=rest.map(x=>conv(rentAt(d,x)));
+    r.penalty=r.units.reduce((a,b)=>a+b,0);
+    r.unitNow=r.units.length?r.units[0]:conv(rentAt(d,base));
+    r.mixed=new Set(r.units).size>1;
+  }else return r;
+  r.changed=d.pcs.some(p=>parseD(p.date)&&+p.rent>0);
+  r.ok=true;return r;
+}
+const isTab=d=>d.own==='rest';
+const kindLabel=d=>isTab(d)?'남은 렌탈료':'위약금';
+function unitText(r){ // "월 30,000원 × 8회" 또는 금액이 섞이면 구간별
+  if(!r.mixed)return won(r.unitNow)+' × 남은 '+r.remain+'회';
+  const g=[];r.units.forEach(u=>{const l=g[g.length-1];if(l&&l.u===u)l.n++;else g.push({u,n:1});});
+  return g.map(x=>won(x.u)+'×'+x.n+'회').join(' + ')+' (남은 '+r.remain+'회)';
+}
+
+function update(){
+  const base=parseD($('base').value)||parseD(todayStr());
+  const closed=$('closed').checked;
+  const cms=+$('cms').value||0;const repair=+$('repair').value||0;const repairNote=$('repairNote').value.trim()||'수리비';const extra=cms+repair;
+  const rs=devs.map(d=>calcDev(d,base,closed));
+  const all=rs.map((r,i)=>({r,d:devs[i],i}));
+  const okList=all.filter(x=>x.r.ok);
+  const buyList=all.filter(x=>x.d.own==='buy');
+  const warns=[];
+  okList.forEach(({r,d,i})=>{
+    if(!r.manual&&r.lastPaid){const diff=Math.round((base-r.lastPaid)/86400000);
+      if(diff>=0&&diff<=3)warns.push(devName(d,i)+' '+fmtD(r.lastPaid)+' 출금');}
+  });
+  $('warn').innerHTML=warns.length?'<div class="info orange"><b>실제 입금 확인 필요</b> — '+esc(warns.join(', '))+'은 기준일과 가까워 낸 것으로 셌어요. 실제 입금은 며칠 걸리니 CMS에서 들어왔는지 확인하세요.</div>':'';
+  if(!okList.length){$('res').innerHTML='<div class="empty">장비의 월 렌탈료와 첫 출금일(또는 남은 횟수)을 넣으면 계산됩니다.</div>';$('outs').innerHTML='';return;}
+  let h='';let sum=0,sumPen=0,sumRent=0;
+  okList.forEach(({r,d,i})=>{
+    sum+=r.penalty;if(isTab(d))sumRent+=r.penalty;else sumPen+=r.penalty;
+    h+='<div class="res-dev"><span class="amt">'+won(r.penalty)+'</span><div class="nm">'+esc(devName(d,i))+(d.succ?' <span class="muted">(승계)</span>':'')+' <span class="muted">· '+kindLabel(d)+'</span></div>'
+      +unitText(r)+(r.exVat?' <span class="muted">(부가세 제외, ÷1.1)</span>':'')+'<br>'
+      +(r.sched?'<span class="muted">'+r.total+'회 중 '+r.done+'회 냄'
+        +(r.owners?' ('+r.owners.map((n,j)=>(j===r.owners.length-1?'현재':OWNER[j]||(j+1)+'번째')+' '+n+'회').join(' + ')+')':'')
+        +' · 첫 출금 '+fmtD(r.sched[0])+' · 약정 끝 '+fmtD(r.end)+(r.remain>0&&r.next&&!r.manual?'<br>남은 출금 '+fmtD(r.next)+' ~ '+fmtD(r.end):'')+'</span>':'')
+      +(r.changed?'<br><span class="muted">중간 금액 변경 반영 (지금 금액 '+won(rentAt(d,base))+')</span>':'')
+      +(r.manual?'<br><span class="muted">남은 횟수 직접 입력값 × 지금 금액'+(r.sched&&r.total-r.done!==r.remain?' (자동 계산은 '+(r.total-r.done)+'회)':'')+'</span>':'')
+      +(r.remain===0?'<br><span style="color:var(--green)">약정 끝남 — 위약금 없음</span>':'')
+      +'</div>';
+  });
+  buyList.forEach(({d,i})=>{h+='<div class="res-dev"><span class="amt" style="color:var(--text3)">0원</span><div class="nm">'+esc(devName(d,i))+' <span class="muted">(구매)</span></div><span class="muted">구매 장비 — 위약금 없음</span></div>';});
+  const skipped=all.length-okList.length-buyList.length;
+  const both=sumRent>0&&sumPen>0;const totLabel=sumRent>0&&!sumPen?'남은 렌탈료 합계':both?'합계':'위약금 합계';
+  h+='<div class="total">'+(both?'위약금 '+won(sumPen)+' + 남은 렌탈료 '+won(sumRent)+'<br>':'')+totLabel+' <span class="big">'+won(sum)+'</span>'
+    +(cms?'<br>+ CMS 미납 '+won(cms):'')+(repair?'<br>+ '+esc(repairNote)+' '+won(repair):'')+(extra?'<br>= 총 청구 <b>'+won(sum+extra)+'</b>':'')
+    +(closed?'<br><span class="muted" style="font-size:12px">폐업: 세금계산서 발행 불가로 부가세 제외 금액</span>':'')
+    +(skipped?'<br><span style="color:var(--orange);font-size:12px">입력이 덜 된 장비 '+skipped+'대는 빠졌어요.</span>':'')+'</div>';
+  $('res').innerHTML=h;
+
+  const name=$('name').value.trim();
+  const anyTab=okList.some(x=>isTab(x.d)),anyPen=okList.some(x=>!isTab(x.d));
+  const what=anyTab&&anyPen?'위약금 및 남은 렌탈료':anyTab?'남은 렌탈료':'위약금';
+  let m='사장님, 요청하신 해지 '+what+' 안내드립니다.\n';
+  if(name)m+='상호: '+name+'\n';
+  m+='기준일: '+fmtD(base)+'\n\n';
+  okList.forEach(({r,d,i})=>{m+='- '+devName(d,i)+(isTab(d)&&anyPen?' (남은 렌탈료)':'')+': '+(r.remain===0?'약정 끝남 (없음)':'월 '+unitText(r)+' = '+won(r.penalty))+'\n';});
+  buyList.forEach(({d,i})=>{m+='- '+devName(d,i)+': 구매 장비로 위약금 없음\n';});
+  m+='\n'+(anyTab&&anyPen?'위약금 '+won(sumPen)+' + 남은 렌탈료 '+won(sumRent)+'\n':'')+'합계: '+won(sum);
+  if(cms)m+='\nCMS 미납: '+won(cms);if(repair)m+='\n'+repairNote+': '+won(repair);if(extra)m+='\n총 청구 금액: '+won(sum+extra);
+  if(closed)m+='\n\n(폐업으로 세금계산서 발행이 어려워 부가세를 제외한 금액으로 산정했습니다.)';
+  if(anyTab)m+='\n\n태블릿은 점주님 소유 장비라 반납 없이 남은 렌탈료만 정산합니다.';
+  if(okList.some(x=>x.d.succ))m+='\n\n승계로 이어서 계약하신 장비는 최초 계약일부터 약정 기간을 계산했습니다.';
+  m+='\n\n최근 출금분 입금 확인 후 최종 금액을 다시 안내드리겠습니다.';
+
+  let memo='[위약금 계산]'+(name?' '+name:'')+'\n기준일 '+fmtD(base)+(closed?' / 폐업(부가세 제외)':'')+'\n';
+  okList.forEach(({r,d,i})=>{
+    memo+=devName(d,i)+(d.succ?'(승계)':'')+'['+kindLabel(d)+']: '+unitText(r)+' = '+won(r.penalty)
+      +(r.sched?' ['+r.total+'회중 '+r.done+'회'+(r.owners?' ('+r.owners.join('/')+')':'')+', 첫출금 '+fmtD(r.sched[0])+', 끝 '+fmtD(r.end)+']':'')
+      +(r.manual?' (남은횟수 직접입력)':'')+'\n';
+  });
+  buyList.forEach(({d,i})=>{memo+=devName(d,i)+': 구매 — 위약금 없음\n';});
+  memo+=(sumRent&&sumPen?'위약금 '+won(sumPen)+' / 남은 렌탈료 '+won(sumRent)+'\n':'')+'합계 '+won(sum)+(cms?' + CMS 미납 '+won(cms):'')+(repair?' + '+repairNote+' '+won(repair):'')+(extra?' = '+won(sum+extra):'')+'\n';
+  if(warns.length)memo+='※ 최근 출금 입금 확인 필요: '+warns.join(', ')+'\n';
+
+  $('outs').innerHTML='<div class="out"><div class="out-head"><h3>가맹점 안내 문구</h3><button type="button" class="btn btn-primary" data-copy="o1">복사</button></div><div class="out-body" id="o1">'+esc(m)+'</div></div>'
+    +'<div class="out"><div class="out-head"><h3>업무방 메모</h3><button type="button" class="btn btn-ghost" data-copy="o2">복사</button></div><div class="out-body" id="o2">'+esc(memo)+'</div></div>';
+}
+
+/* ---------- 복사 ---------- */
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('show'),1600);}
+function copyText(t){
+  const done=()=>toast('복사했어요');
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');done();}catch(e){toast('복사 실패 — 길게 눌러 직접 복사하세요');}ta.remove();};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,fallback);}else fallback();
+}
+$('outs').addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)copyText($(b.dataset.copy).innerText);});
+
+['name','base','closed','cms','repair','repairNote'].forEach(id=>$(id).addEventListener('input',update));
+$('base').value=todayStr();
+devs.push(newDev());renderDevs();update();
+</script>
+</body>
+</html>
