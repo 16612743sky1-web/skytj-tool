@@ -1,5 +1,7 @@
 // ================================================
 // 스카이티제이 용지관리 — 구글시트 API + 자동발송
+// ★ V8.2: 매달 말일 18:00 다음 달 탭(yy.mm) 자동 생성 — '예시' 탭 복사 (SECTION 17)
+//   - 메뉴: 다음 달 탭 지금 만들기 / 다음 달 탭 자동생성 트리거 설정
 // ★ V8: (V7) + KIS 무상전표(79*70) 수량 관리 — SECTION 16
 //   - 메뉴: KIS 무상전표 수량 입력 / 현황(일별·월누적) / 이번 달 이미 보낸 수량 계산 / 14:00 사전점검 트리거
 //   - 에이스아이피 발송 성공 때마다 79*70 박스 수를 'KIS발송기록' 시트에 기록 → 월 누적
@@ -832,6 +834,9 @@ function onOpen() {
     .addItem('⏰ 송장반영 자동감지 트리거 설정', 'setupTrackingTrigger')
     .addItem('🚨 송장 감시 트리거 설정 (10분)', 'setupWatchTrigger')
     .addItem('⏰ KIS 사전점검 트리거 설정 (14:00)', 'setupKisPrecheckTrigger')
+    .addSeparator()
+    .addItem('🗓️ 다음 달 탭 지금 만들기', 'createNextMonthTabNow')
+    .addItem('⏰ 다음 달 탭 자동생성 트리거 설정 (말일 18:00)', 'setupMonthTabTrigger')
     .addToUi();
 }
 
@@ -1469,4 +1474,110 @@ function kisShowStatus() {
       otherKeys.map(k => `<tr><td>${escHtml_(k)}</td><td class="n">${others[k]}행</td></tr>`).join('') + '</table>' : '')
   ).setWidth(520).setHeight(640);
   SpreadsheetApp.getUi().showModalDialog(html, '📊 KIS 무상전표 현황');
+}
+
+// ══════════════════════════════════════════════════
+// SECTION 17. ★ V8.2 — 매달 말일, 다음 달 탭 자동 생성
+// ══════════════════════════════════════════════════
+//   - 매일 18:00 트리거가 돌고, "내일이 1일"인 날(말일)에만 다음 달 탭(yy.mm)을 만든다.
+//     (14:50 자동발송 → 15~16시 송장반영이 끝난 뒤. 송장반영은 '가장 최신 탭'을 보므로 일찍 만들면 안 됨)
+//   - 숨김 탭 '예시'(빈 양식: 헤더·수량1·보내는분·단가표)를 복사 → 이름 변경 → 숨김 해제 → 이번 달 탭 앞에 둔다.
+//   - '예시'가 없으면 이번 달 탭을 복사하고 입력값(A~G·K·L)과 상태 색·메모만 지운다 (서식·수식은 그대로).
+//   - 다음 달 탭이 이미 있으면 아무것도 안 한다 (직접 만든 탭 보호).
+//   - 지난달 탭 숨기기는 하지 않는다 (지금처럼 직접).
+const MONTH_TAB = {
+  TEMPLATE_SHEET: '예시',
+  RUN_HOUR: 18,                                   // 말일 몇 시에 만들지
+  CLEAR_COLS_FALLBACK: ['1열', '2열', '받는분성명', '받는분번호', '받는분주소', '배송메세지', '송장번호', '정기분전표'],
+};
+
+function monthTabName_(date) { return Utilities.formatDate(date, 'Asia/Seoul', 'yy.MM'); }
+
+// date 기준 다음 달 1일 (서울 시간)
+function nextMonthFirst_(date) {
+  const y = Number(Utilities.formatDate(date, 'Asia/Seoul', 'yyyy'));
+  const m = Number(Utilities.formatDate(date, 'Asia/Seoul', 'M'));
+  return new Date(Date.UTC(m === 12 ? y + 1 : y, m === 12 ? 0 : m, 1, 3)); // 03:00 UTC = 12:00 KST
+}
+
+function isLastDayOfMonth_(date) {
+  const tomorrow = new Date(date.getTime() + 24 * 3600 * 1000);
+  return Utilities.formatDate(tomorrow, 'Asia/Seoul', 'd') === '1';
+}
+
+// 실제 생성. 결과 { status: 'created'|'exists'|'error', name, note }
+function createMonthTab_(name) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.getSheets().some(s => s.getName().trim() === name)) return { status: 'exists', name };
+
+  const current = getLatestSheet(ss);
+  const template = ss.getSheetByName(MONTH_TAB.TEMPLATE_SHEET);
+  let sheet, note;
+  if (template) {
+    sheet = template.copyTo(ss);
+    note = `'${MONTH_TAB.TEMPLATE_SHEET}' 탭 복사`;
+  } else {
+    if (!current) return { status: 'error', name, note: `'${MONTH_TAB.TEMPLATE_SHEET}' 탭도, 복사할 월 탭도 없음` };
+    sheet = current.copyTo(ss);
+    clearCopiedMonthTab_(sheet);
+    note = `'${MONTH_TAB.TEMPLATE_SHEET}' 탭이 없어 ${current.getName().trim()} 탭 복사 후 입력값 비움`;
+  }
+  sheet.setName(name);
+  if (sheet.isSheetHidden()) sheet.showSheet();
+  if (current) {
+    ss.setActiveSheet(sheet);
+    ss.moveActiveSheet(current.getIndex()); // 이번 달 탭 바로 앞
+  }
+  return { status: 'created', name, note };
+}
+
+// 예시 탭이 없을 때만: 복사한 월 탭에서 입력값·상태표시만 지운다 (헤더·서식·수식·보내는분 열은 유지)
+function clearCopiedMonthTab_(sheet) {
+  const lastRow = sheet.getLastRow(); if (lastRow < 2) return;
+  const n = lastRow - 1;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  MONTH_TAB.CLEAR_COLS_FALLBACK.forEach(name => {
+    const c = findCol(headers, name); if (c < 0) return;
+    sheet.getRange(2, c + 1, n, 1).clearContent().clearNote();
+  });
+  // C열(수량) 노랑/빨강 = 발송 제외 표시, D·K열 = 송장감시 표시 → 색 초기화
+  [findCol(headers, '수량'), findCol(headers, '받는분성명'), findCol(headers, '송장번호')]
+    .filter(c => c >= 0).forEach(c => sheet.getRange(2, c + 1, n, 1).setBackground(null));
+}
+
+// 트리거용: 매일 18:00 실행, 말일에만 동작
+function autoCreateNextMonthTab() {
+  const now = new Date();
+  if (!isLastDayOfMonth_(now)) return;
+  const name = monthTabName_(nextMonthFirst_(now));
+  let r;
+  try { r = createMonthTab_(name); }
+  catch (err) { r = { status: 'error', name, note: err.message }; }
+  if (r.status === 'created') writeLog({ sheetName: name, method: '탭생성', result: '✅ 탭생성', note: r.note });
+  else if (r.status === 'error') {
+    writeLog({ sheetName: name, method: '탭생성', result: '❌ 탭생성실패', note: r.note });
+    alert_(`[스카이티제이] 다음 달 탭(${name}) 자동 생성 실패`, `오류: ${r.note}\n→ 메뉴 '🗓️ 다음 달 탭 지금 만들기'로 다시 시도하거나 직접 만들어 주세요.`);
+  }
+}
+
+// 메뉴: 날짜 상관없이 다음 달 탭을 지금 만든다
+function createNextMonthTabNow() {
+  const ui = SpreadsheetApp.getUi();
+  const name = monthTabName_(nextMonthFirst_(new Date()));
+  if (SpreadsheetApp.getActiveSpreadsheet().getSheets().some(s => s.getName().trim() === name)) {
+    ui.alert(`'${name}' 탭이 이미 있습니다.`); return;
+  }
+  const ok = ui.alert('다음 달 탭 만들기',
+    `'${name}' 탭을 지금 만들까요?\n\n⚠️ 만들면 자동발송·송장반영이 바로 새 탭을 대상으로 합니다.\n이번 달 발송이 남아 있으면 말일 18시 자동 생성을 기다리세요.`,
+    ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  const r = createMonthTab_(name);
+  writeLog({ sheetName: name, method: '탭생성(수동)', result: r.status === 'created' ? '✅ 탭생성' : '❌ 탭생성실패', note: r.note || '' });
+  ui.alert(r.status === 'created' ? `✅ '${name}' 탭을 만들었습니다.\n(${r.note})` : `❌ 만들지 못했습니다: ${r.note}`);
+}
+
+function setupMonthTabTrigger() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'autoCreateNextMonthTab').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('autoCreateNextMonthTab').timeBased().everyDays(1).atHour(MONTH_TAB.RUN_HOUR).nearMinute(0).create();
+  try { SpreadsheetApp.getUi().alert(`✅ 다음 달 탭 자동생성 트리거 설정 완료\n매일 ${MONTH_TAB.RUN_HOUR}시에 확인해서 말일에만 다음 달 탭을 만듭니다.`); } catch (e) {}
 }
