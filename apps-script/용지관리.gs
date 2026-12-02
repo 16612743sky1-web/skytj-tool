@@ -1,5 +1,6 @@
 // ================================================
 // 스카이티제이 용지관리 — 구글시트 API + 자동발송
+// ★ V8.3: 송장 답장을 제목·첨부의 yy.mm 탭에 반영(지난달 답장 누락 방지) + 매일 08:00 이번 달 탭 없으면 생성
 // ★ V8.2: 매달 말일 18:00 다음 달 탭(yy.mm) 자동 생성 — '예시' 탭 복사 (SECTION 17)
 //   - 메뉴: 다음 달 탭 지금 만들기 / 다음 달 탭 자동생성 트리거 설정
 // ★ V8: (V7) + KIS 무상전표(79*70) 수량 관리 — SECTION 16
@@ -534,9 +535,9 @@ function applyTracking() {
     return;
   }
 
-  // 3) 최신 시트 행과 매칭 계획 수립
+  // 3) 답장의 월(yy.mm) 탭과 매칭 계획 수립 (월을 못 찾으면 최신 탭)
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = getLatestSheet(ss);
+  const sheet = sheetForReply_(ss, found.subject, found.fileName);
   if (!sheet) { ui.alert('시트 없음', 'yy.mm 형식 시트를 찾지 못했습니다.', ui.ButtonSet.OK); return; }
   const plan = buildTrackingPlan_(sheet, entries);
   if (plan.error) { ui.alert('반영 불가', plan.error, ui.ButtonSet.OK); return; }
@@ -753,8 +754,7 @@ function fetchUnprocessedReplies_() {
 
 function autoApplyTracking() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = getLatestSheet(ss);
-  if (!sheet) return;
+  if (!getLatestSheet(ss)) return;
 
   let data;
   try { data = fetchUnprocessedReplies_(); }
@@ -773,6 +773,8 @@ function autoApplyTracking() {
 
     if (!entries.length) { label.addToThread(r.thread); return; }
 
+    const sheet = sheetForReply_(ss, r.subject, r.fileName); // V8.3: 답장의 월 탭 (말일 뒤 늦은 답장도 지난달 탭에)
+    if (!sheet) return;
     const plan = buildTrackingPlan_(sheet, entries);
     if (plan.error) { sendKakaoTalk(`[경고] 송장 반영 불가: ${plan.error}`); return; }
 
@@ -807,6 +809,18 @@ function autoApplyTracking() {
   }
 }
 
+// V8.3: 답장 제목/첨부 이름의 yy.mm 으로 반영할 탭을 고른다 (숨김 탭 포함). 못 찾으면 최신 탭.
+function sheetForReply_(ss, subject, fileName) {
+  const text = String(subject || '') + ' ' + String(fileName || '');
+  const re = /(\d{2}\.\d{2})/g; let m;
+  while ((m = re.exec(text))) {
+    const name = m[1];
+    const hit = ss.getSheets().find(s => s.getName().trim() === name);
+    if (hit) return hit;
+  }
+  return getLatestSheet(ss);
+}
+
 function setupTrackingTrigger() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'autoApplyTracking').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('autoApplyTracking').timeBased().everyHours(1).create();
@@ -836,7 +850,7 @@ function onOpen() {
     .addItem('⏰ KIS 사전점검 트리거 설정 (14:00)', 'setupKisPrecheckTrigger')
     .addSeparator()
     .addItem('🗓️ 다음 달 탭 지금 만들기', 'createNextMonthTabNow')
-    .addItem('⏰ 다음 달 탭 자동생성 트리거 설정 (말일 18:00)', 'setupMonthTabTrigger')
+    .addItem('⏰ 다음 달 탭 자동생성 트리거 설정 (말일 18:00 + 매일 08:00 점검)', 'setupMonthTabTrigger')
     .addToUi();
 }
 
@@ -1488,6 +1502,7 @@ function kisShowStatus() {
 const MONTH_TAB = {
   TEMPLATE_SHEET: '예시',
   RUN_HOUR: 18,                                   // 말일 몇 시에 만들지
+  SAFETY_HOUR: 8,                                 // V8.3: 매일 이 시각에도 확인 — 이번 달 탭이 없으면 만든다 (14:50 발송 전)
   CLEAR_COLS_FALLBACK: ['1열', '2열', '받는분성명', '받는분번호', '받는분주소', '배송메세지', '송장번호', '정기분전표'],
 };
 
@@ -1548,7 +1563,10 @@ function clearCopiedMonthTab_(sheet) {
 // 트리거용: 매일 18:00 실행, 말일에만 동작
 function autoCreateNextMonthTab() {
   const now = new Date();
+  ensureThisMonthTab_(now);
   if (!isLastDayOfMonth_(now)) return;
+  // 08시 안전장치 실행 때는 다음 달 탭을 만들지 않는다 (말일 14:50 발송이 빈 새 탭을 보게 됨)
+  if (Number(Utilities.formatDate(now, 'Asia/Seoul', 'H')) < MONTH_TAB.RUN_HOUR - 1) return;
   const name = monthTabName_(nextMonthFirst_(now));
   let r;
   try { r = createMonthTab_(name); }
@@ -1558,6 +1576,24 @@ function autoCreateNextMonthTab() {
     writeLog({ sheetName: name, method: '탭생성', result: '❌ 탭생성실패', note: r.note });
     alert_(`[스카이티제이] 다음 달 탭(${name}) 자동 생성 실패`, `오류: ${r.note}\n→ 메뉴 '🗓️ 다음 달 탭 지금 만들기'로 다시 시도하거나 직접 만들어 주세요.`);
   }
+}
+
+// V8.3 안전장치: 이번 달 탭이 없으면 만든다 (말일 18시 생성이 실패했을 때 1일 08시에 복구)
+function ensureThisMonthTab_(now) {
+  const name = monthTabName_(now);
+  let r;
+  try { r = createMonthTab_(name); }
+  catch (err) { r = { status: 'error', name, note: err.message }; }
+  if (r.status === 'exists') return r;
+  if (r.status === 'created') {
+    writeLog({ sheetName: name, method: '탭생성(안전장치)', result: '✅ 탭생성', note: '이번 달 탭이 없어 대신 생성 · ' + r.note });
+    alert_(`[스카이티제이] 이번 달 탭(${name})이 없어 자동으로 만들었습니다`,
+      `말일 자동 생성이 안 돼서 안전장치가 ${name} 탭을 만들었습니다 (${r.note}).\n→ 지난달 탭에 이번 달 접수분을 적었다면 ${name} 탭으로 옮겨 주세요.`);
+  } else {
+    writeLog({ sheetName: name, method: '탭생성(안전장치)', result: '❌ 탭생성실패', note: r.note });
+    alert_(`[스카이티제이][긴급] 이번 달 탭(${name}) 생성 실패`, `오류: ${r.note}\n→ ${name} 탭을 직접 만들어 주세요. 없으면 오늘 자동발송이 지난달 탭을 대상으로 합니다.`);
+  }
+  return r;
 }
 
 // 메뉴: 날짜 상관없이 다음 달 탭을 지금 만든다
@@ -1579,5 +1615,6 @@ function createNextMonthTabNow() {
 function setupMonthTabTrigger() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'autoCreateNextMonthTab').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('autoCreateNextMonthTab').timeBased().everyDays(1).atHour(MONTH_TAB.RUN_HOUR).nearMinute(0).create();
-  try { SpreadsheetApp.getUi().alert(`✅ 다음 달 탭 자동생성 트리거 설정 완료\n매일 ${MONTH_TAB.RUN_HOUR}시에 확인해서 말일에만 다음 달 탭을 만듭니다.`); } catch (e) {}
+  ScriptApp.newTrigger('autoCreateNextMonthTab').timeBased().everyDays(1).atHour(MONTH_TAB.SAFETY_HOUR).nearMinute(0).create();
+  try { SpreadsheetApp.getUi().alert(`✅ 다음 달 탭 자동생성 트리거 설정 완료\n· 말일 ${MONTH_TAB.RUN_HOUR}시: 다음 달 탭 생성\n· 매일 ${MONTH_TAB.SAFETY_HOUR}시: 이번 달 탭이 없으면 생성 (안전장치)`); } catch (e) {}
 }
