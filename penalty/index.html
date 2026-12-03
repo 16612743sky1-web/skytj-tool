@@ -176,7 +176,7 @@ function renderDevs(){
         +'<div class="hint">중간에 추가한 장비가 기존 장비 약정 끝나는 날까지만 가는 경우</div>':'')+'</div>'
     // 승계
     +'<label class="ck"><input type="checkbox" data-f="succ"'+(d.succ?' checked':'')+'> 사업자변경(승계)으로 이어서 계약한 장비</label>'
-    +(d.succ?'<div class="succ"><div class="info orange" style="margin:4px 0 8px">승계는 새 약정이 아니에요. 여러 번 승계됐으면 <b>맨 처음 계약자의 첫 출금일</b>부터 셉니다.</div>'
+    +(d.succ?'<div class="succ"><div class="info orange" style="margin:4px 0 8px">승계는 새 약정이 아니에요. 장비를 그대로 쓰면 여러 번 승계됐어도 <b>맨 처음 계약자의 첫 출금일</b>부터 셉니다.<br>승계 중간에 <b>새 장비로 교체</b>했으면 그때 3년 재약정이라 <b>교체 후 첫 출금일</b>부터 세세요 (그 뒤 변경일만 넣기).</div>'
       +'<div class="f"><label class="l">사업자 변경일 (선택, 순서대로 — 넣으면 계약자별 납부 횟수를 나눠 보여줌)</label>'
       +d.succDates.map((s,j)=>'<div class="row2" style="grid-template-columns:auto 1fr auto;align-items:center;margin-bottom:6px"><span class="hint" style="margin:0">'+(j+1)+'차 변경</span>'
         +'<input type="date" data-arr="succDates" data-i="'+j+'" value="'+esc(s)+'">'
