@@ -127,6 +127,7 @@ tbody td{padding:8px 12px;vertical-align:middle;}
       <span class="form-hint">파일2의 시트명과 동일 (예: 26.04)</span>
       <button class="btn btn-primary" id="runBtn" disabled onclick="runCompare()">▶ 대조 실행</button>
     </div>
+    <div id="runError" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#fecaca;color:#7f1d1d;font-size:13px;font-weight:600"></div>
   </div>
 
   <div id="results" class="hidden">
@@ -192,39 +193,79 @@ document.getElementById('file2').addEventListener('change', e=>{
 function readXlsx(file,cb){ const r=new FileReader(); r.onload=ev=>cb(XLSX.read(ev.target.result,{type:'array'})); r.readAsArrayBuffer(file); }
 function checkRunReady(){ document.getElementById('runBtn').disabled=!(data1&&data2); }
 
+function showRunError(msg){
+  const el=document.getElementById('runError');
+  if(!msg){ el.classList.add('hidden'); el.textContent=''; return; }
+  el.textContent='⚠️ '+msg; el.classList.remove('hidden');
+  document.getElementById('results').classList.add('hidden');
+}
 function runCompare(){
-  const month=document.getElementById('monthInput').value.trim()||'26.04';
+  const month=document.getElementById('monthInput').value.trim();
+  // 정산 년월: 비었거나 파일2에 그 시트가 없으면 멈춤 (엉뚱한 달을 조용히 대조하지 않도록)
+  if(!month){ showRunError('정산 년월을 입력하세요 (파일2의 시트명, 예: 26.04)'); return; }
+  const sheetNames=data2.SheetNames.map(s=>String(s).trim());
+  if(!sheetNames.includes(month)){ showRunError(`파일2에 "${month}" 시트가 없습니다. 있는 시트: ${sheetNames.join(', ')}`); return; }
+  showRunError('');
   saveKisFree(month);
   const rows1=parseFile1(data1);
   const rows2All=parseFile2(data2,month);
   const rows2NonKis=rows2All.filter(r=>!r.키핑);
   const kisRows=rows2All.filter(r=>!!r.키핑);
-  const keyOf=r=>norm(r.상호)+'||'+norm(r.품명);
-  const map1=new Map();
-  rows1.forEach(r=>{ const k=keyOf(r); if(!map1.has(k)) map1.set(k,[]); map1.get(k).push(r); });
-  const results=[], used1=new Set(); let no=0;
 
-  rows2NonKis.forEach(r2=>{
-    no++;
-    const k=keyOf(r2), candidates=map1.get(k)||[];
-    const r1=candidates.find(c=>!used1.has(c))||null;
-    if(r1) used1.add(r1);
-    const issues=[];
-    const nameMatch=r1?norm(r1.상호)===norm(r2.상호):false;
-    const qtyMatch=r1?(r1.수량||1)===(r2.수량||1):false;
-    const addrMatch=r1?normAddr(r1.주소)===normAddr(r2.주소):false;
-    if(!r1) issues.push('파일1에 없음');
-    else { if(!nameMatch) issues.push('상호'); if(!qtyMatch) issues.push('수량'); }
-    results.push({no,r1:r1||{},r2,nameMatch,qtyMatch,addrMatch,isKis:false,issues,status:!r1?'warn':(nameMatch&&qtyMatch?'ok':'warn')});
+  // 짝짓기: ① 송장번호 → ② 상호+품명 → ③ 비슷한 상호(품명 같음, 후보 1곳일 때만)
+  const pair=new Map(), used1=new Set(); // r2 → {r1,how}
+  const take=(r2,r1,how)=>{ pair.set(r2,{r1,how}); used1.add(r1); };
+  const free1=()=>rows1.filter(r=>!used1.has(r));
+  const left2=()=>rows2NonKis.filter(r=>!pair.has(r));
+  // ① 송장번호 (파일1에 송장번호 칸이 있을 때만)
+  if(rows1.some(r=>r.송장)){
+    const byInv=new Map();
+    rows1.forEach(r=>{ const k=normInv(r.송장); if(!k) return; if(!byInv.has(k)) byInv.set(k,[]); byInv.get(k).push(r); });
+    left2().forEach(r2=>{ const k=normInv(r2.송장번호); if(!k) return; const r1=(byInv.get(k)||[]).find(c=>!used1.has(c)); if(r1) take(r2,r1,'송장'); });
+  }
+  // ② 상호+품명 정확 일치
+  left2().forEach(r2=>{ const k=keyOf(r2); const r1=free1().find(c=>keyOf(c)===k); if(r1) take(r2,r1,'정확'); });
+  // ③ 비슷한 상호: 양쪽 모두 후보 상호가 한 곳뿐일 때만 (지점 여러 곳이면 짝짓지 않음)
+  const rest2=left2(), rest1=free1();
+  rest2.forEach(r2=>{
+    const c1=rest1.filter(r1=>!used1.has(r1)&&similarName(r1,r2));
+    if(new Set(c1.map(r=>cleanName(r.상호))).size!==1) return;
+    const c2=rest2.filter(x=>similarName(c1[0],x));
+    if(new Set(c2.map(r=>cleanName(r.상호))).size!==1) return;
+    take(r2,c1[0],'비슷');
   });
 
-  rows1.forEach(r1=>{ if(used1.has(r1)) return; no++; results.push({no,r1,r2:{},nameMatch:false,qtyMatch:false,addrMatch:false,isKis:false,issues:['파일2에 없음'],status:'warn'}); });
-  kisRows.forEach(r2=>{ no++; results.push({no,r1:{},r2,nameMatch:false,qtyMatch:false,addrMatch:false,isKis:true,issues:[],status:'kis'}); });
+  const results=[]; let no=0;
+  rows2NonKis.forEach(r2=>{
+    no++;
+    const p=pair.get(r2), r1=p?p.r1:null;
+    const issues=[];
+    const nameMatch=r1?norm(r1.상호)===norm(r2.상호):false;
+    const prodMatch=r1?norm(r1.품명)===norm(r2.품명):false;
+    const qtyMatch=r1?(r1.수량||1)===(r2.수량||1):false;
+    const addrMatch=r1?normAddr(r1.주소)===normAddr(r2.주소):false;
+    const addrDiff=!!(r1&&r1.주소&&r2.주소&&!addrMatch); // 참고 표시만, 불일치로 세지 않음
+    if(!r1) issues.push('파일1에 없음');
+    else { if(!nameMatch) issues.push('상호 확인 필요'); if(!prodMatch) issues.push('품명'); if(!qtyMatch) issues.push('수량'); }
+    results.push({no,r1:r1||{},r2,how:p?p.how:'',nameMatch,qtyMatch,addrMatch,addrDiff,isKis:false,issues,status:issues.length?'warn':'ok'});
+  });
+
+  rows1.forEach(r1=>{ if(used1.has(r1)) return; no++; results.push({no,r1,r2:{},nameMatch:false,qtyMatch:false,addrMatch:false,addrDiff:false,isKis:false,issues:['파일2에 없음'],status:'warn'}); });
+  kisRows.forEach(r2=>{ no++; results.push({no,r1:{},r2,nameMatch:false,qtyMatch:false,addrMatch:false,addrDiff:false,isKis:true,issues:[],status:'kis'}); });
 
   compareResult=results;
   renderMonthly(results,rows1,kisRows,rows2NonKis.length,rows1.length,kisRows.length,readKisFree());
 }
-
+function keyOf(r){ return norm(r.상호)+'||'+norm(r.품명); }
+function normInv(v){ const d=String(v||'').replace(/\D/g,''); return d.length>=6?d:''; }
+// 상호 정리: (주)·주식회사·㈜·띄어쓰기·괄호·특수문자 제거
+function cleanName(s){ return String(s||'').replace(/주식회사|\(주\)|㈜/g,'').replace(/[^0-9A-Za-z가-힣]/g,'').toLowerCase(); }
+function similarName(a,b){
+  if(norm(a.품명)!==norm(b.품명)) return false;
+  const x=cleanName(a.상호), y=cleanName(b.상호);
+  if(x.length<=2||y.length<=2) return false; // 너무 짧은 상호는 엉뚱하게 걸려서 제외
+  return x.includes(y)||y.includes(x);
+}
 // ── KIS 무상전표(79*70) ── 월별 입력값은 이 기기에만 기억 (localStorage)
 const KIS_ITEM_RE=/79\s*[*xX×]\s*70/;
 const KIS_EXCLUDE_RE=/\d+\s*EA/i; // 낱개 소량('79*70 24EA')은 박스가 아니므로 제외
@@ -259,6 +300,7 @@ function parseFile1(wb){
   };
   const cP=col('품명'),cQ=col('수량'),cPr=col('단가'),cT=col('합계금액'),
         cN=col('상호'),cPh=col('전화번호'),cA=col('주소'),cD=col('발송일');
+  const cInv=headers.findIndex(h=>h.includes('송장')); // '운송장번호'·'송장번호' 등 — 없으면 -1
   const rows=[];
   for(let i=hdr+1;i<raw.length;i++){
     const r=raw[i], name=String(r[cN]||'').trim();
@@ -266,13 +308,14 @@ function parseFile1(wb){
     if(!r[cP]&&!r[cQ]) continue;
     rows.push({상호:name,품명:String(r[cP]||'').trim(),수량:Number(r[cQ])||1,
       단가:Number(r[cPr])||0,합계:Number(r[cT])||0,
-      전화:String(r[cPh]||'').trim(),주소:String(r[cA]||'').trim(),발송일:fmtDate(r[cD])});
+      전화:String(r[cPh]||'').trim(),주소:String(r[cA]||'').trim(),발송일:fmtDate(r[cD]),
+      송장:cInv>=0?String(r[cInv]||'').trim():''});
   }
   return rows;
 }
 
 function parseFile2(wb,month){
-  const target=wb.SheetNames.find(s=>s.trim()===month)||wb.SheetNames[0];
+  const target=wb.SheetNames.find(s=>String(s).trim()===month);
   const ws=wb.Sheets[target];
   const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
   const headers=raw[0].map(c=>String(c).trim());
@@ -316,8 +359,8 @@ function renderMonthly(results,rows1,kisRows,ourTotal,aceTotal,kisQty,kisFree){
       <td class="mono">${r.no}</td><td style="font-weight:500">${r.r1.상호||r.r2.상호||''}</td>
       <td>${r.r1.품명||r.r2.품명||''}</td><td class="mono">${r.r1.발송일||''}</td>
       <td>${(r.issues||[]).map(t=>`<span class="badge badge-warn">${t}</span>`).join(' ')}</td>
-      <td style="font-size:11px;color:var(--text2)">상호: ${r.r1.상호||'-'} / 수량: ${r.r1.수량||'-'}</td>
-      <td style="font-size:11px;color:var(--red)">상호: ${r.r2.상호||'-'} / 수량: ${r.r2.수량||'-'}</td>
+      <td style="font-size:11px;color:var(--text2)">상호: ${r.r1.상호||'-'} / 품명: ${r.r1.품명||'-'} / 수량: ${r.r1.수량||'-'}</td>
+      <td style="font-size:11px;color:var(--red)">상호: ${r.r2.상호||'-'} / 품명: ${r.r2.품명||'-'} / 수량: ${r.r2.수량||'-'}</td>
     </tr>`).join('');
 
   document.getElementById('kisTbody').innerHTML=kisRows.length===0
@@ -341,12 +384,12 @@ function renderMonthly(results,rows1,kisRows,ourTotal,aceTotal,kisQty,kisFree){
       <td style="text-align:center">${qBadge}</td>
       <td>${r.r2&&r.r2.키핑?'<span class="badge badge-blue">KIS</span>':''}</td>
       <td class="mono" style="font-size:10px">${(r.r2&&r.r2.송장번호)||''}</td>
-      <td>${r.status==='warn'?'<span class="badge badge-warn">불일치</span>':r.status==='kis'?'<span class="badge badge-blue">KIS차감</span>':'<span class="badge badge-ok">정상</span>'}</td>
+      <td>${r.status==='warn'?'<span class="badge badge-warn">불일치</span>':r.status==='kis'?'<span class="badge badge-blue">KIS차감</span>':'<span class="badge badge-ok">정상</span>'}${r.addrDiff?' <span class="badge badge-gray">주소 다름</span>':''}</td>
     </tr>`;
   }).join('');
 
   const prod={};
-  rows1.forEach(r=>{ if(!prod[r.품명]) prod[r.품명]={qty:0,total:0}; prod[r.품명].qty++; prod[r.품명].total+=(r.합계||0); });
+  rows1.forEach(r=>{ if(!prod[r.품명]) prod[r.품명]={qty:0,total:0}; prod[r.품명].qty+=(r.수량||1); prod[r.품명].total+=(r.합계||0); });
   document.getElementById('settlementRows').innerHTML=
     Object.entries(prod).map(([k,v])=>`<div class="settle-row"><span class="settle-key">${k} (${v.qty}건)</span><span class="settle-val">${v.total.toLocaleString()}원</span></div>`).join('')+
     (kf
@@ -373,14 +416,14 @@ function fmtDate(v){
 function exportIssues(){
   if(!compareResult) return;
   const month=document.getElementById('monthInput').value.trim()||'';
-  const data=compareResult.filter(r=>r.status==='warn').map(r=>({'No':r.no,'상호명':r.r1.상호||r.r2.상호||'','품명':r.r1.품명||r.r2.품명||'','발송일':r.r1.발송일||'','불일치항목':(r.issues||[]).join(', '),'파일1_상호':r.r1.상호||'','파일1_수량':r.r1.수량||'','파일2_상호':r.r2.상호||'','파일2_수량':r.r2.수량||''}));
+  const data=compareResult.filter(r=>r.status==='warn').map(r=>({'No':r.no,'상호명':r.r1.상호||r.r2.상호||'','품명':r.r1.품명||r.r2.품명||'','발송일':r.r1.발송일||'','불일치항목':(r.issues||[]).join(', '),'파일1_상호':r.r1.상호||'','파일1_수량':r.r1.수량||'','파일2_상호':r.r2.상호||'','파일2_수량':r.r2.수량||'','파일1_품명':r.r1.품명||'','파일2_품명':r.r2.품명||''}));
   const ws=XLSX.utils.json_to_sheet(data), wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'불일치'); XLSX.writeFile(wb,`불일치_${month}.xlsx`);
 }
 function exportFull(){
   if(!compareResult) return;
   const month=document.getElementById('monthInput').value.trim()||'';
-  const data=compareResult.map(r=>({'No':r.no,'발송일':r.r1.발송일||'','상호명':r.r1.상호||r.r2.상호||'','품명':r.r1.품명||r.r2.품명||'','단가(VAT별도)':r.r1.단가||0,'합계(VAT포함)':r.r1.합계||0,'키핑재고':(r.r2&&r.r2.키핑)||'','송장번호':(r.r2&&r.r2.송장번호)||'','상태':r.status==='warn'?'불일치':r.status==='kis'?'KIS차감':'정상'}));
+  const data=compareResult.map(r=>({'No':r.no,'발송일':r.r1.발송일||'','상호명':r.r1.상호||r.r2.상호||'','품명':r.r1.품명||r.r2.품명||'','단가(VAT별도)':r.r1.단가||0,'합계(VAT포함)':r.r1.합계||0,'키핑재고':(r.r2&&r.r2.키핑)||'','송장번호':(r.r2&&r.r2.송장번호)||'','상태':r.status==='warn'?'불일치':r.status==='kis'?'KIS차감':'정상','확인사항':(r.issues||[]).join(', '),'주소':r.addrDiff?'주소 다름':''}));
   const ws=XLSX.utils.json_to_sheet(data), wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'전체대조'); XLSX.writeFile(wb,`정산대조_${month}.xlsx`);
 }
