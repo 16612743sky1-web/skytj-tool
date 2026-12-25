@@ -8,6 +8,7 @@
 |---|---|
 | 스카이티제이 월말 정산 | https://16612743sky1-web.github.io/skytj-tool/ |
 | 가맹점 답장 초안 (사내용) | https://16612743sky1-web.github.io/skytj-tool/merchant-reply/ |
+| 태블릿 오더 견적 · 렌탈료 계산기 | https://16612743sky1-web.github.io/skytj-tool/tablet-quote/ |
 | 클로드 사용량 대시보드 (개인용) | https://16612743sky1-web.github.io/skytj-tool/claude-usage/ |
 
 > 🗂 `apps-script/용지관리.gs` 는 구글시트 **용지관리 Apps Script(V8)** 사본이다 (웹 도구 아님).

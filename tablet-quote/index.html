@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>태블릿 견적 · 렌탈료 계산기</title>
+<style>
+:root{
+  --bg:#f4f6f9;--white:#ffffff;--border:#e2e8f0;--border2:#cbd5e1;
+  --text:#1e293b;--text2:#475569;--text3:#94a3b8;
+  --blue:#2563eb;--blue-light:#eff6ff;--blue-mid:#dbeafe;
+  --green:#16a34a;--green-light:#f0fdf4;--green-mid:#bbf7d0;
+  --orange:#ea580c;--red:#dc2626;--red-light:#fef2f2;--yellow:#d97706;--yellow-light:#fffbeb;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+  --radius:12px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;-webkit-text-size-adjust:100%;}
+.nav{background:var(--white);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;height:52px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow);}
+.nav-brand{display:flex;align-items:center;gap:10px;}
+.nav-brand .icon{width:30px;height:30px;background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.nav-brand span{font-size:15px;font-weight:700;}
+.main{padding:16px;max-width:1100px;margin:0 auto;}
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;}
+.card-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.card-title .sub{font-size:12px;font-weight:400;color:var(--text3);}
+.btn{border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.btn-primary{background:var(--blue);color:#fff;padding:10px 16px;font-size:14px;}
+.btn-primary:hover{background:#1d4ed8;}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);padding:7px 12px;font-size:13px;}
+.btn-ghost:hover{border-color:var(--blue);color:var(--blue);}
+.btn-x{background:transparent;border:none;color:var(--text3);font-size:18px;cursor:pointer;padding:0 6px;}
+details.settings summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;}
+details.settings summary::-webkit-details-marker{display:none;}
+.set-state{font-size:12px;font-weight:500;}
+.set-state.ok{color:var(--green);}.set-state.no{color:var(--orange);}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;}
+.tab{background:var(--white);border:1.5px solid var(--border);border-radius:10px;padding:12px 6px;font-size:14px;font-weight:700;color:var(--text2);cursor:pointer;font-family:inherit;}
+.tab small{display:block;font-size:11px;font-weight:500;color:var(--text3);margin-top:2px;}
+.tab.on{background:var(--blue-light);border-color:var(--blue);color:var(--blue);}
+.layout{display:grid;grid-template-columns:1fr;gap:14px;}
+@media(min-width:900px){.layout{grid-template-columns:1fr 1fr;align-items:start;}.out-col{position:sticky;top:66px;}}
+.sec{font-size:12px;font-weight:700;color:var(--blue);margin:16px 0 8px;padding-top:12px;border-top:1px dashed var(--border);}
+.sec:first-child{margin-top:0;padding-top:0;border-top:none;}
+.f{margin-bottom:10px;}
+.f>label.l{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:4px;}
+input[type=text],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid var(--border2);border-radius:8px;padding:9px 10px;font-size:15px;font-family:inherit;color:var(--text);background:var(--white);}
+input.num{text-align:right;}
+textarea{min-height:64px;resize:vertical;}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue-mid);border-color:var(--blue);}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.hint{font-size:12px;color:var(--text3);margin-top:3px;}
+.hint.dc{color:var(--orange);font-weight:600;}
+.info{border-radius:8px;padding:9px 11px;font-size:13px;line-height:1.55;margin-bottom:10px;}
+.info.orange{background:#fff7ed;color:#9a3412;}
+.info.blue{background:var(--blue-light);color:#1e3a8a;}
+.ck{display:flex;align-items:center;gap:8px;font-size:14px;padding:6px 0;cursor:pointer;}
+.ck input{width:18px;height:18px;accent-color:var(--blue);}
+/* 결과 */
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.sum .box{background:var(--bg);border-radius:10px;padding:10px 12px;}
+.sum .box .k{font-size:12px;color:var(--text2);font-weight:600;}
+.sum .box .v{font-size:18px;font-weight:800;margin-top:2px;}
+.sum .box .s{font-size:11px;color:var(--text3);margin-top:1px;}
+.sum .box.hi{background:var(--blue-light);}
+.sum .box.hi .v{color:var(--blue);}
+.out-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;}
+.out-head h3{font-size:14px;font-weight:700;}
+pre.msg{white-space:pre-wrap;word-break:break-all;background:#fef9c3;border-radius:10px;padding:12px;font-family:inherit;font-size:14px;line-height:1.6;}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:200;}
+.toast.on{opacity:1;}
+/* 렌탈 품목 줄 */
+.item{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--bg);}
+.item-top{display:grid;grid-template-columns:96px 1fr auto;gap:6px;align-items:center;margin-bottom:6px;}
+.item-bot{display:grid;grid-template-columns:1fr 80px;gap:6px;}
+.item .sub{font-size:12px;color:var(--text2);text-align:right;margin-top:4px;}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.preset{display:inline-flex;align-items:center;border:1px solid var(--border2);background:var(--white);border-radius:999px;font-size:13px;color:var(--text2);}
+.preset button{background:none;border:none;font-family:inherit;font-size:13px;color:inherit;cursor:pointer;padding:6px 4px 6px 12px;}
+.preset button.del{padding:6px 10px 6px 4px;color:var(--text3);}
+table.res{width:100%;border-collapse:collapse;font-size:14px;}
+table.res td{padding:7px 4px;border-bottom:1px solid var(--border);}
+table.res td:last-child{text-align:right;font-weight:700;}
+table.res tr.tot td{font-size:16px;color:var(--blue);border-bottom:none;}
+/* 견적서 (인쇄용) */
+.sheet-wrap{overflow-x:auto;}
+.sheet{width:680px;margin:0 auto;background:#fff;color:#000;padding:28px 26px;font-size:12px;line-height:1.45;border:1px solid var(--border);}
+.sheet h1{text-align:center;font-size:30px;letter-spacing:18px;margin-bottom:18px;font-weight:800;}
+.sheet table{width:100%;border-collapse:collapse;}
+.sheet td,.sheet th{border:1px solid #000;padding:5px 6px;vertical-align:middle;}
+.sheet th{background:#eef2f7;font-weight:700;}
+.sheet .top{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;margin-bottom:10px;}
+.sheet .to{font-size:15px;font-weight:700;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:8px;}
+.sheet .lines div{margin-bottom:3px;}
+.sheet .r{text-align:right;}.sheet .c{text-align:center;}
+.sheet .total{font-size:14px;font-weight:800;}
+.sheet .note{margin-top:10px;font-size:11.5px;}
+.sheet .note div{margin-bottom:2px;}
+.sheet .desc{font-size:11px;color:#333;}
+@media print{
+  @page{size:A4;margin:12mm;}
+  *{transition:none!important;}
+  body{background:#fff;}
+  body *{visibility:hidden;}
+  #sheet,#sheet *{visibility:visible;}
+  #sheet{position:absolute;left:0;top:0;border:none;width:100%;padding:0;}
+}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-brand"><div class="icon">🧮</div><span>태블릿 견적 · 렌탈료</span></div>
+</nav>
+<div class="main">
+
+<!-- 설정 -->
+<div class="card">
+<details class="settings" id="setBox">
+  <summary>⚙ 단가·회사 설정 <span class="set-state" id="setState"></span></summary>
+  <div style="margin-top:12px">
+    <div class="info orange">단가와 회사 정보는 공개 페이지에 넣지 않고 <b>이 기기에만</b> 저장돼요. 다른 폰·PC에서는 한 번 더 입력해야 해요.</div>
+    <div class="sec">태블릿 오더 단가 (VAT 별도)</div>
+    <div class="row2">
+      <div class="f"><label class="l">후불메뉴판 월 렌탈</label><input type="number" class="num" id="s_p1" inputmode="numeric"></div>
+      <div class="f"><label class="l">선불메뉴판 월 렌탈</label><input type="number" class="num" id="s_p2" inputmode="numeric"></div>
+    </div>
+    <div class="row2">
+      <div class="f"><label class="l">보조배터리 단가</label><input type="number" class="num" id="s_bat" inputmode="numeric"></div>
+      <div class="f"><label class="l">설치비·WIFI 구성비 (무상지원 표시용)</label><input type="number" class="num" id="s_inst" inputmode="numeric"></div>
+    </div>
+    <div class="row3">
+      <div class="f"><label class="l">선납 비율(%)</label><input type="number" class="num" id="s_rate" inputmode="numeric"></div>
+      <div class="f"><label class="l">약정(개월)</label><input type="number" class="num" id="s_months" inputmode="numeric"></div>
+      <div class="f"><label class="l">이전 후 사용료/대</label><input type="number" class="num" id="s_fee" inputmode="numeric"></div>
+    </div>
+    <div class="sec">공급자 (견적서에 인쇄)</div>
+    <div class="row2">
+      <div class="f"><label class="l">상호</label><input type="text" id="s_co"></div>
+      <div class="f"><label class="l">사업자번호</label><input type="text" id="s_bizno"></div>
+    </div>
+    <div class="row2">
+      <div class="f"><label class="l">대표자</label><input type="text" id="s_ceo"></div>
+      <div class="f"><label class="l">전화번호</label><input type="tel" id="s_tel"></div>
+    </div>
+    <div class="f"><label class="l">소재지</label><input type="text" id="s_addr"></div>
+    <div class="row3">
+      <div class="f"><label class="l">업태</label><input type="text" id="s_biz1"></div>
+      <div class="f"><label class="l">종목</label><input type="text" id="s_biz2"></div>
+      <div class="f"><label class="l">담당자</label><input type="text" id="s_staff"></div>
+    </div>
+    <div class="sec">견적서 비고</div>
+    <div class="f"><textarea id="s_note" style="min-height:140px"></textarea>
+      <div class="hint">한 줄에 하나씩. <b>{사용료}</b> 는 위 "이전 후 사용료"로 바뀌어요.</div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" id="setReset">비고 기본값</button>
+      <button class="btn btn-primary" id="setSave">저장</button>
+    </div>
+  </div>
+</details>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-tab="tq">태블릿 오더 견적<small>대수 → 총액·선납·월납</small></button>
+  <button class="tab" data-tab="rc">렌탈료 계산기<small>단말기·포스·CCTV·태블릿</small></button>
+</div>
+
+<!-- 탭1: 태블릿 견적 -->
+<div id="tq" class="layout">
+  <div>
+    <div class="card">
+      <div class="card-title">견적 입력 <span class="sub">입력값은 저장되지 않아요</span></div>
+      <div class="row2">
+        <div class="f"><label class="l">수신 (상호)</label><input type="text" id="q_to" placeholder="예: OO식당"></div>
+        <div class="f"><label class="l">견적일</label><input type="date" id="q_date"></div>
+      </div>
+      <div class="sec">후불메뉴판 10인치 <span style="font-weight:400;color:var(--text3)">주문만</span></div>
+      <div class="row2">
+        <div class="f"><label class="l">대수</label><input type="number" class="num" id="q_n1" min="0" value="0" inputmode="numeric"></div>
+        <div class="f"><label class="l">월 렌탈 (대당)</label><input type="number" class="num" id="q_p1" inputmode="numeric"><div class="hint" id="q_p1h"></div></div>
+      </div>
+      <div class="sec">선불메뉴판 10인치 <span style="font-weight:400;color:var(--text3)">주문+결제</span></div>
+      <div class="row2">
+        <div class="f"><label class="l">대수</label><input type="number" class="num" id="q_n2" min="0" value="0" inputmode="numeric"></div>
+        <div class="f"><label class="l">월 렌탈 (대당)</label><input type="number" class="num" id="q_p2" inputmode="numeric"><div class="hint" id="q_p2h"></div></div>
+      </div>
+      <div class="sec">보조배터리 <span style="font-weight:400;color:var(--text3)">필요시 별매</span></div>
+      <div class="row2">
+        <div class="f"><label class="l">개수</label><input type="number" class="num" id="q_nb" min="0" value="0" inputmode="numeric"></div>
+        <div class="f"><label class="l">단가</label><input type="number" class="num" id="q_pb" inputmode="numeric"></div>
+      </div>
+      <button class="btn btn-ghost" id="q_reset" style="width:100%;margin-top:4px">단가 설정값으로 되돌리기</button>
+    </div>
+  </div>
+  <div class="out-col">
+    <div class="card">
+      <div class="card-title">견적 결과 <span class="sub">VAT 별도</span></div>
+      <div id="q_warn"></div>
+      <div class="sum">
+        <div class="box"><div class="k" id="q_totk">36개월 총 납부액</div><div class="v" id="q_tot">0원</div><div class="s" id="q_totv"></div></div>
+        <div class="box"><div class="k">선납금</div><div class="v" id="q_pre">0원</div><div class="s" id="q_pres"></div></div>
+        <div class="box hi"><div class="k" id="q_monk">매월 납부액</div><div class="v" id="q_mon">0원</div><div class="s" id="q_monv"></div></div>
+        <div class="box"><div class="k">합계금액 (공급가)</div><div class="v" id="q_sum">0원</div><div class="s" id="q_sumv"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="out-head"><h3>카톡 문구</h3><button class="btn btn-primary" id="q_copy">복사</button></div>
+      <pre class="msg" id="q_msg"></pre>
+    </div>
+    <div class="card">
+      <div class="out-head"><h3>견적서</h3><button class="btn btn-primary" id="q_print">인쇄 · PDF 저장</button></div>
+      <div class="hint" style="margin-bottom:8px">인쇄 창에서 "PDF로 저장"을 고르면 파일로 보낼 수 있어요.</div>
+      <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 탭2: 렌탈료 계산기 -->
+<div id="rc" class="layout" style="display:none">
+  <div>
+    <div class="card">
+      <div class="card-title">렌탈 품목 <span class="sub">가맹점별 단가 입력</span></div>
+      <div class="row2">
+        <div class="f"><label class="l">가맹점 (선택)</label><input type="text" id="r_to" placeholder="예: OO카페"></div>
+        <div class="f"><label class="l">약정(개월)</label><input type="number" class="num" id="r_months" inputmode="numeric"></div>
+      </div>
+      <label class="ck"><input type="checkbox" id="r_inc"> 입력한 단가가 <b>부가세 포함</b> 금액</label>
+      <div class="sec">자주 쓰는 품목 <span style="font-weight:400;color:var(--text3)">눌러서 추가 · 이 기기에 저장</span></div>
+      <div class="presets" id="r_presets"></div>
+      <div class="sec">품목</div>
+      <div id="r_items"></div>
+      <button class="btn btn-ghost" id="r_add" style="width:100%">+ 품목 추가</button>
+    </div>
+  </div>
+  <div class="out-col">
+    <div class="card">
+      <div class="card-title">렌탈료</div>
+      <table class="res" id="r_res"></table>
+    </div>
+    <div class="card">
+      <div class="out-head"><h3>카톡 문구</h3><button class="btn btn-primary" id="r_copy">복사</button></div>
+      <pre class="msg" id="r_msg"></pre>
+    </div>
+  </div>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='skytj_tablet_quote_v1';
+var DEF_NOTE=[
+ '테블릿PC 및 기타 전자제품의 기본 A/S는 1년입니다.',
+ 'A/S는 영업일 기준 72시간 안에 진행됩니다.',
+ '외부충격(파손 등) 및 외부영향(침수 등)으로 인한 고장시에는 유상A/S 진행됩니다.',
+ '월랜탈비는 은행자동이체로 매월 25일에 출금 진행되고 미납시 5일후 자동 출금 진행되고 한달 미납시 서비스종료됩니다.',
+ '모든 장비는 약정기간 만료시 소유권 이전됩니다. (소유권 이전 이후 프로그램사용료 대당 {사용료}원이 출금됩니다.)',
+ '상품의 사진은 준비해 주셔야 합니다.'
+].join('\n');
+var SET_FIELDS=['p1','p2','bat','inst','rate','months','fee','co','bizno','ceo','tel','addr','biz1','biz2','staff','note'];
+var NUM_FIELDS={p1:1,p2:1,bat:1,inst:1,rate:1,months:1,fee:1};
+var S={rate:10,months:36,note:DEF_NOTE,presets:[]};
+
+function $(id){return document.getElementById(id);}
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object'){for(var k in v)S[k]=v[k];}}catch(e){}
+  if(!Array.isArray(S.presets))S.presets=[];}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));return true;}catch(e){return false;}}
+function num(v){var n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0;}
+function int(v){return Math.max(0,Math.floor(num(v)));}
+function won(n){return Math.round(n).toLocaleString('ko-KR')+'원';}
+function comma(n){return Math.round(n).toLocaleString('ko-KR');}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.remove('on');},1600);}
+function copy(text){
+  function fb(){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');toast('복사했어요');}catch(e){toast('복사 실패 — 길게 눌러 복사하세요');}document.body.removeChild(ta);}
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(function(){toast('복사했어요');},fb);}else fb();
+}
+function months(){var m=int(S.months);return m>0?m:36;}
+function ready(){return num(S.p1)>0&&num(S.p2)>0;}
+
+/* ---------- 설정 ---------- */
+function fillSettings(){SET_FIELDS.forEach(function(k){var el=$('s_'+k);if(el)el.value=(S[k]==null?'':S[k]);});setState();}
+function setState(){var el=$('setState');if(ready()){el.textContent='저장됨';el.className='set-state ok';}else{el.textContent='단가 입력 필요';el.className='set-state no';}}
+$('setSave').onclick=function(){
+  SET_FIELDS.forEach(function(k){var v=$('s_'+k).value;S[k]=NUM_FIELDS[k]?(v===''?'':num(v)):v.trim();});
+  if(!S.note)S.note=DEF_NOTE;
+  var ok=persist();setState();resetPrices();$('r_months').value=months();renderQ();renderR();
+  toast(ok?'이 기기에 저장했어요':'저장 실패 (사생활 보호 모드?)');
+  if(ready())$('setBox').open=false;
+};
+$('setReset').onclick=function(){$('s_note').value=DEF_NOTE;};
+
+/* ---------- 탭 ---------- */
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
+  b.onclick=function(){Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===b);});
+    $('tq').style.display=b.dataset.tab==='tq'?'':'none';$('rc').style.display=b.dataset.tab==='rc'?'':'none';};
+});
+
+/* ---------- 탭1: 태블릿 견적 ---------- */
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function resetPrices(){$('q_p1').value=S.p1===''||S.p1==null?'':S.p1;$('q_p2').value=S.p2===''||S.p2==null?'':S.p2;$('q_pb').value=S.bat===''||S.bat==null?'':S.bat;}
+function calcQ(){
+  var M=months(),rate=num(S.rate===''?10:S.rate);
+  var n1=int($('q_n1').value),n2=int($('q_n2').value),nb=int($('q_nb').value);
+  var p1=num($('q_p1').value),p2=num($('q_p2').value),pb=num($('q_pb').value);
+  var rent=(n1*p1+n2*p2)*M;
+  var pre10=Math.round(rent*rate/100);
+  var bat=nb*pb;
+  return {M:M,rate:rate,n1:n1,n2:n2,nb:nb,p1:p1,p2:p2,pb:pb,rent:rent,pre10:pre10,bat:bat,
+    pre:pre10+bat,monthly:M?Math.round((rent-pre10)/M):0,sum:rent+bat};
+}
+function vat(n){return '부가세 포함 '+won(Math.round(n*1.1));}
+function noteLines(){return String(S.note||DEF_NOTE).replace(/\{사용료\}/g,S.fee?comma(S.fee):'').split('\n').map(function(s){return s.trim();}).filter(Boolean);}
+function dc(id,cur,base){var el=$(id);if(base>0&&cur>0&&cur!==base){el.textContent='설정 '+comma(base)+' → '+(cur<base?comma(base-cur)+'원 할인':comma(cur-base)+'원 높음');el.className='hint dc';}else{el.textContent='';el.className='hint';}}
+function renderQ(){
+  var c=calcQ();
+  $('q_warn').innerHTML=ready()?'':'<div class="info orange">위 <b>⚙ 단가·회사 설정</b>에서 월 렌탈 단가를 먼저 입력해 주세요. (공개 페이지라 단가가 들어 있지 않아요)</div>';
+  dc('q_p1h',c.p1,num(S.p1));dc('q_p2h',c.p2,num(S.p2));
+  $('q_totk').textContent=c.M+'개월 총 납부액';$('q_monk').textContent='매월 납부액 ('+c.M+'개월)';
+  $('q_tot').textContent=won(c.rent);$('q_totv').textContent=vat(c.rent);
+  $('q_pre').textContent=won(c.pre);$('q_pres').textContent=c.rate+'% '+comma(c.pre10)+(c.bat?' + 배터리 '+comma(c.bat):'');
+  $('q_mon').textContent=won(c.monthly);$('q_monv').textContent=vat(c.monthly);
+  $('q_sum').textContent=won(c.sum);$('q_sumv').textContent=vat(c.sum);
+  // 카톡
+  var to=$('q_to').value.trim(),L=[];
+  L.push('[태블릿 오더 견적]'+(to?' '+to+' 귀중':''));
+  L.push('');
+  if(c.n1)L.push('· 후불메뉴판 10인치(주문만) '+c.n1+'대 × 월 '+comma(c.p1)+'원');
+  if(c.n2)L.push('· 선불메뉴판 10인치(주문+결제) '+c.n2+'대 × 월 '+comma(c.p2)+'원');
+  if(c.nb)L.push('· 보조배터리 '+c.nb+'개 × '+comma(c.pb)+'원 (별매)');
+  L.push('· 설치비 및 WIFI 네트워크 구성비: 무상지원');
+  L.push('');
+  L.push('- '+c.M+'개월 총 납부액: '+won(c.rent));
+  L.push('- 선납금('+c.rate+'%): '+won(c.pre10)+(c.bat?' + 배터리 '+won(c.bat)+' = '+won(c.pre):''));
+  L.push('- 매월 납부액('+c.M+'개월): '+won(c.monthly));
+  L.push('※ 부가세 별도 / 견적 유효기간: 발행 후 1개월');
+  L.push('※ '+c.M+'개월 후 소유권 이전'+(S.fee?' (이후 프로그램 사용료 대당 월 '+comma(S.fee)+'원)':''));
+  L.push('※ 월 렌탈료는 매월 25일 자동이체 출금');
+  $('q_msg').textContent=L.join('\n');
+  renderSheet(c);
+}
+function renderSheet(c){
+  var to=$('q_to').value.trim(),d=$('q_date').value||today(),dd=d.split('-');
+  var rows='';
+  function r(name,lines,consumer,rent,qty,total){
+    rows+='<tr><td><b>'+esc(name)+'</b><div class="desc">'+lines.map(esc).join('<br>')+'</div></td><td class="r">'+consumer+'</td><td class="r">'+rent+'</td><td class="c">'+qty+'</td><td class="r">'+total+'</td></tr>';}
+  var feeTxt=S.fee?'(프로그램사용료 대당 '+comma(S.fee)+'원)':'';
+  if(c.n1||!c.n2)r('[후불메뉴판 10인치 테블릿]',['- 주문만 가능','- 서버관리 및 업데이트 비용 포함',c.M/12+'년 후 소유권이전',feeTxt].filter(Boolean),comma(c.p1*c.M),comma(c.p1),c.n1,comma(c.p1*c.M*c.n1));
+  if(c.n2||!c.n1)r('[선불메뉴판 10인치 테블릿]',['- 주문+결재 가능','- 서버관리 및 업데이트 비용 포함',c.M/12+'년 후 소유권이전',feeTxt].filter(Boolean),comma(c.p2*c.M),comma(c.p2),c.n2,comma(c.p2*c.M*c.n2));
+  r('설치비 및 WIFI NETWORK 구성비',[],S.inst?comma(S.inst):'','무상지원','','');
+  r('보조배터리',['(대용량 20,000mAh/배터리잔량표기)','필요시 추가구매'],comma(c.pb),'',c.nb||1,c.nb?comma(c.bat):'별매');
+  var sup=[['사업자번호',S.bizno],['상  호',S.co],['대표자',S.ceo?S.ceo+' (인)':''],['소재지',S.addr],['업  태',S.biz1],['종  목',S.biz2],['담당자',S.staff],['전화번호',S.tel]];
+  var supH='<table><tr><th rowspan="'+sup.length+'" style="width:24px">공<br>급<br>자</th>'+sup.map(function(x,i){return (i?'<tr>':'')+'<th style="width:72px">'+x[0]+'</th><td>'+esc(x[1]||'')+'</td></tr>';}).join('')+'</table>';
+  $('sheet').innerHTML=
+    '<h1>견적서</h1>'+
+    '<div class="top"><div>'+
+      '<div class="to">수신(To) '+esc(to)+' 貴中</div>'+
+      '<div class="lines"><div>'+esc(dd[0]+'년 '+(+dd[1])+'월 '+(+dd[2])+'일')+'</div><div>다음과 같이 견적합니다.(Vat 별도)</div>'+
+      '<div>- '+c.M+'개월 총 납부액 : <b>'+comma(c.rent)+'</b>원</div>'+
+      '<div>&nbsp;&nbsp;선납금('+c.rate+'%) : <b>'+comma(c.pre10)+'</b>원'+(c.bat?' + 추가배터리 '+comma(c.bat)+'원':'')+'</div>'+
+      '<div>- 매월 납부액('+c.M+'개월) : <b>'+comma(c.monthly)+'</b>원</div>'+
+      '<div>- 견적유효기간 : 발행후 1개월</div></div>'+
+    '</div><div>'+supH+'</div></div>'+
+    '<table><tr><td class="total" colspan="5">합계금액 (공급가) &nbsp; 일금 '+esc(korean(c.sum))+'원정 (\\ '+comma(c.sum)+')</td></tr>'+
+    '<tr><th>내 용</th><th style="width:78px">소비자가</th><th style="width:70px">랜탈금액</th><th style="width:40px">수량</th><th style="width:86px">총 랜탈금액</th></tr>'+rows+'</table>'+
+    '<div class="note"><b>※ 비고</b>'+noteLines().map(function(s){return '<div>'+esc(s)+'</div>';}).join('')+'</div>';
+}
+function korean(n){
+  n=Math.round(n);if(!n)return '영';
+  var d=['','일','이','삼','사','오','육','칠','팔','구'],u=['','십','백','천'],b=['','만','억','조'],out='',g=0;
+  while(n>0){var part=n%10000,s='';for(var i=0;part>0;i++){var x=part%10;if(x)s=d[x]+u[i]+s;part=Math.floor(part/10);}
+    if(s)out=s+b[g]+out;n=Math.floor(n/10000);g++;}
+  return out;
+}
+['q_to','q_date','q_n1','q_n2','q_nb','q_p1','q_p2','q_pb'].forEach(function(id){$(id).addEventListener('input',renderQ);});
+$('q_reset').onclick=function(){resetPrices();renderQ();};
+$('q_copy').onclick=function(){copy($('q_msg').textContent);};
+$('q_print').onclick=function(){window.print();};
+
+/* ---------- 탭2: 렌탈료 계산기 ---------- */
+var KINDS=['단말기','포스','CCTV','태블릿','기타'];
+var items=[];
+function addItem(it){items.push({kind:it&&it.kind||'단말기',name:it&&it.name||'',price:it&&it.price!=null?it.price:'',qty:it&&it.qty||1});drawItems();}
+function drawItems(){
+  var h='';
+  items.forEach(function(it,i){
+    h+='<div class="item" data-i="'+i+'"><div class="item-top"><select data-k="kind">'+KINDS.map(function(k){return '<option'+(k===it.kind?' selected':'')+'>'+k+'</option>';}).join('')+'</select>'+
+      '<input type="text" data-k="name" placeholder="모델·이름 (선택)" value="'+esc(it.name)+'"><button class="btn-x" data-act="del" title="삭제">×</button></div>'+
+      '<div class="item-bot"><input type="number" class="num" data-k="price" placeholder="월 임대료" inputmode="numeric" value="'+esc(it.price)+'">'+
+      '<input type="number" class="num" data-k="qty" min="1" inputmode="numeric" value="'+esc(it.qty)+'"></div>'+
+      '<div class="sub"><span data-sub></span> · <a href="#" data-act="save" style="color:var(--blue)">자주 쓰는 품목에 저장</a></div></div>';
+  });
+  $('r_items').innerHTML=h||'<div class="hint" style="margin-bottom:8px">품목을 추가해 주세요.</div>';
+  renderR();
+}
+$('r_items').addEventListener('input',function(e){
+  var box=e.target.closest('.item');if(!box)return;var it=items[+box.dataset.i],k=e.target.dataset.k;if(!it||!k)return;
+  it[k]=e.target.value;renderR();
+});
+$('r_items').addEventListener('change',function(e){var box=e.target.closest('.item');if(box&&e.target.dataset.k){items[+box.dataset.i][e.target.dataset.k]=e.target.value;renderR();}});
+$('r_items').addEventListener('click',function(e){
+  var a=e.target.dataset&&e.target.dataset.act;if(!a)return;e.preventDefault();
+  var i=+e.target.closest('.item').dataset.i,it=items[i];
+  if(a==='del'){items.splice(i,1);drawItems();}
+  if(a==='save'){if(!(num(it.price)>0)){toast('월 임대료를 먼저 넣어 주세요');return;}
+    S.presets.push({kind:it.kind,name:it.name.trim(),price:num(it.price)});persist();drawPresets();toast('저장했어요 (이 기기)');}
+});
+function presetLabel(p){return (p.name||p.kind)+' '+comma(p.price);}
+function drawPresets(){
+  $('r_presets').innerHTML=S.presets.length?S.presets.map(function(p,i){return '<span class="preset"><button data-i="'+i+'">'+esc(presetLabel(p))+'</button><button class="del" data-del="'+i+'" title="삭제">×</button></span>';}).join('')
+    :'<div class="hint">아직 없어요. 품목 아래 "자주 쓰는 품목에 저장"을 누르면 여기 생겨요.</div>';
+}
+$('r_presets').addEventListener('click',function(e){
+  var t=e.target;if(t.dataset.del!=null){S.presets.splice(+t.dataset.del,1);persist();drawPresets();return;}
+  if(t.dataset.i!=null){var p=S.presets[+t.dataset.i];addItem({kind:p.kind,name:p.name,price:p.price,qty:1});}
+});
+function calcR(){
+  var M=int($('r_months').value)||months(),inc=$('r_inc').checked,list=[],sup=0;
+  items.forEach(function(it){var p=num(it.price),q=int(it.qty)||0;if(!(p>0&&q>0))return;
+    var line=p*q,ls=inc?line/1.1:line;sup+=ls;list.push({it:it,p:p,q:q,line:line,sup:ls});});
+  sup=Math.round(sup);
+  var total=inc?Math.round(list.reduce(function(a,x){return a+x.line;},0)):Math.round(sup*1.1);
+  return {M:M,inc:inc,list:list,sup:sup,vat:total-sup,total:total};
+}
+function renderR(){
+  var c=calcR();
+  Array.prototype.forEach.call(document.querySelectorAll('#r_items .item'),function(box){
+    var it=items[+box.dataset.i],p=num(it.price),q=int(it.qty);box.querySelector('[data-sub]').textContent=p>0&&q>0?'월 '+won(p*q):'';});
+  $('r_res').innerHTML=
+    '<tr><td>월 렌탈료 (공급가)</td><td>'+won(c.sup)+'</td></tr>'+
+    '<tr><td>부가세</td><td>'+won(c.vat)+'</td></tr>'+
+    '<tr class="tot"><td>월 렌탈료 합계</td><td>'+won(c.total)+'</td></tr>'+
+    '<tr><td>'+c.M+'개월 총액 (공급가)</td><td>'+won(c.sup*c.M)+'</td></tr>'+
+    '<tr><td>'+c.M+'개월 총액 (VAT 포함)</td><td>'+won(c.total*c.M)+'</td></tr>';
+  var to=$('r_to').value.trim(),L=['[렌탈료 안내]'+(to?' '+to:''),''];
+  c.list.forEach(function(x){L.push('· '+x.it.kind+(x.it.name.trim()?'('+x.it.name.trim()+')':'')+' '+x.q+'대 × 월 '+comma(x.p)+'원'+(c.inc?' (VAT 포함)':''));});
+  if(!c.list.length)L.push('· (품목 없음)');
+  L.push('');
+  L.push('- 월 렌탈료: '+won(c.sup)+' + 부가세 '+won(c.vat)+' = '+won(c.total));
+  L.push('- 약정: '+c.M+'개월 (총 '+won(c.total*c.M)+', VAT 포함)');
+  $('r_msg').textContent=L.join('\n');
+}
+['r_to','r_months','r_inc'].forEach(function(id){$(id).addEventListener('input',renderR);$(id).addEventListener('change',renderR);});
+$('r_add').onclick=function(){addItem();};
+$('r_copy').onclick=function(){copy($('r_msg').textContent);};
+
+/* ---------- 시작 ---------- */
+load();fillSettings();
+if(!ready())$('setBox').open=true;
+$('q_date').value=today();resetPrices();
+$('r_months').value=months();
+drawPresets();addItem();renderQ();
+})();
+</script>
+</body>
+</html>
