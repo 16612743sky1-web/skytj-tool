@@ -127,6 +127,7 @@ tbody td{padding:8px 12px;vertical-align:middle;}
       <span class="form-hint">파일2의 시트명과 동일 (예: 26.04)</span>
       <button class="btn btn-primary" id="runBtn" disabled onclick="runCompare()">▶ 대조 실행</button>
     </div>
+    <div id="monthHint" class="form-hint hidden" style="margin-top:6px"></div>
     <div id="runError" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#fecaca;color:#7f1d1d;font-size:13px;font-weight:600"></div>
   </div>
 
@@ -183,11 +184,11 @@ let data1=null, data2=null, compareResult=null;
 
 document.getElementById('file1').addEventListener('change', e=>{
   const f=e.target.files[0]; if(!f) return;
-  readXlsx(f, wb=>{ data1=wb; document.getElementById('fname1').textContent=f.name; document.getElementById('card1').classList.add('loaded'); document.getElementById('icon1').textContent='✅'; checkRunReady(); });
+  readXlsx(f, wb=>{ data1=wb; document.getElementById('fname1').textContent=f.name; document.getElementById('card1').classList.add('loaded'); document.getElementById('icon1').textContent='✅'; checkRunReady(); autoMonth(); });
 });
 document.getElementById('file2').addEventListener('change', e=>{
   const f=e.target.files[0]; if(!f) return;
-  readXlsx(f, wb=>{ data2=wb; document.getElementById('fname2').textContent=f.name; document.getElementById('card2').classList.add('loaded'); document.getElementById('icon2').textContent='✅'; checkRunReady(); });
+  readXlsx(f, wb=>{ data2=wb; document.getElementById('fname2').textContent=f.name; document.getElementById('card2').classList.add('loaded'); document.getElementById('icon2').textContent='✅'; checkRunReady(); autoMonth(); });
 });
 
 function readXlsx(file,cb){ const r=new FileReader(); r.onload=ev=>cb(XLSX.read(ev.target.result,{type:'array'})); r.readAsArrayBuffer(file); }
@@ -206,7 +207,7 @@ function runCompare(){
   const sheetNames=data2.SheetNames.map(s=>String(s).trim());
   if(!sheetNames.includes(month)){ showRunError(`파일2에 "${month}" 시트가 없습니다. 있는 시트: ${sheetNames.join(', ')}`); return; }
   showRunError('');
-  saveKisFree(month);
+  saveKisFree(month); kisTyped=false;
   const rows1=parseFile1(data1);
   const rows2All=parseFile2(data2,month);
   const rows2NonKis=rows2All.filter(r=>!r.키핑);
@@ -273,8 +274,78 @@ function isKisItem(p){ const s=String(p||''); return KIS_ITEM_RE.test(s)&&!KIS_E
 function kisFreeKey(m){ return 'skytj_kis_free_'+m; }
 function readKisFree(){ const v=document.getElementById('kisFreeInput').value.trim(); if(v==='') return null; const n=Number(v); return isNaN(n)||n<0?null:Math.floor(n); }
 function saveKisFree(m){ try{ const v=readKisFree(); if(v===null) localStorage.removeItem(kisFreeKey(m)); else localStorage.setItem(kisFreeKey(m),String(v)); }catch(e){} }
-function loadKisFree(){ const m=document.getElementById('monthInput').value.trim(); if(!m) return; try{ const v=localStorage.getItem(kisFreeKey(m)); document.getElementById('kisFreeInput').value=v===null?'':v; }catch(e){} }
-document.getElementById('monthInput').addEventListener('change',loadKisFree);
+// 직접 넣고 아직 대조하지 않은 KIS 수량은 년월이 바뀌어도 지우지 않는다 (지우면 정산액이 크게 나옴)
+let kisTyped=false;
+document.getElementById('kisFreeInput').addEventListener('input',()=>{ kisTyped=document.getElementById('kisFreeInput').value.trim()!==''; });
+function loadKisFree(){ const m=document.getElementById('monthInput').value.trim(); if(!m||kisTyped) return; try{ const v=localStorage.getItem(kisFreeKey(m)); document.getElementById('kisFreeInput').value=v===null?'':v; }catch(e){} }
+let monthAuto='';   // 자동으로 채운 년월 (사람이 고치면 '')
+let monthDetect=null; // 파일1 발송일로 찾은 달 {y,m,sheet,...}
+document.getElementById('monthInput').addEventListener('input',()=>{ monthAuto=''; showMonthHint(); });
+document.getElementById('monthInput').addEventListener('change',()=>{ loadKisFree(); showMonthHint(); });
+
+// ── 정산 년월 자동 인식 ── 파일1 발송일 중 가장 많은 달 → 파일2의 그 달 시트명
+function ymOfSheet(name){
+  const s=String(name||'').trim();
+  let m=s.match(/^(\d{2}|\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*월?$/);
+  if(!m) return null;
+  let y=Number(m[1]); if(y<100) y+=2000; const mo=Number(m[2]);
+  return mo>=1&&mo<=12?{y,m:mo}:null;
+}
+function ymOfDate(v){
+  if(v===null||v===undefined||v==='') return null;
+  if(v instanceof Date&&!isNaN(v)) return {y:v.getFullYear(),m:v.getMonth()+1};
+  if(typeof v==='number'){ if(v<20000||v>80000) return null; const d=new Date(Math.round((v-25569)*86400*1000)); return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1}; }
+  const s=String(v).trim(); let m;
+  if(/^\d{5}$/.test(s)) return ymOfDate(Number(s));
+  if((m=s.match(/^(\d{4})(\d{2})(\d{2})$/))) return okYm(+m[1],+m[2]);
+  if((m=s.match(/^(\d{2})(\d{2})(\d{2})$/))) return okYm(2000+(+m[1]),+m[2]);
+  if((m=s.match(/^(\d{4}|\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/))){ let y=+m[1]; if(y<100) y+=2000; return okYm(y,+m[2]); }
+  if((m=s.match(/^(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*일?$/))) return okYm(null,+m[1]); // 연도 없는 4/1, 4월 1일
+  return null;
+}
+function okYm(y,m){ return m>=1&&m<=12?{y,m}:null; }
+function detectMonth(wb1,wb2){
+  const ws=wb1.Sheets[wb1.SheetNames[0]];
+  const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+  const hdr=raw.findIndex(r=>r.some(c=>String(c).trim()==='발송일'));
+  if(hdr<0) return {err:'파일1에서 발송일 칸을 못 찾았어요. 정산 년월을 직접 입력하세요.'};
+  const cD=raw[hdr].findIndex(c=>String(c).trim()==='발송일');
+  const cnt=new Map(); let read=0;
+  for(let i=hdr+1;i<raw.length;i++){
+    const ym=ymOfDate(raw[i][cD]); if(!ym) continue; read++;
+    const k=(ym.y||'')+'-'+ym.m; cnt.set(k,(cnt.get(k)||0)+1);
+  }
+  if(!read) return {err:'파일1 발송일을 읽지 못했어요. 정산 년월을 직접 입력하세요.'};
+  const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1])[0];
+  const [ty,tm]=top[0].split('-'); const y=ty?Number(ty):null, mo=Number(tm);
+  const other=read-top[1];
+  const sheets=wb2.SheetNames.map(s=>String(s).trim());
+  const hits=sheets.filter(s=>{ const ym=ymOfSheet(s); return ym&&ym.m===mo&&(y===null||ym.y===y); });
+  const label=y?String(y).slice(2)+'.'+String(mo).padStart(2,'0'):mo+'월';
+  if(hits.length!==1) return {err:`파일1 발송일은 ${label}인데, 파일2에서 그 달 시트를 ${hits.length?'하나로 정하지':'찾지'} 못했어요. 있는 시트: ${sheets.join(', ')}`,y,m:mo};
+  return {y,m:mo,sheet:hits[0],other,read};
+}
+function autoMonth(){
+  if(!data1||!data2) return;
+  try{ monthDetect=detectMonth(data1,data2); }catch(e){ monthDetect={err:'발송일로 년월을 찾지 못했어요. 직접 입력하세요.'}; }
+  const inp=document.getElementById('monthInput');
+  const cur=inp.value.trim();
+  if(monthDetect.sheet&&(!cur||cur===monthAuto)){
+    inp.value=monthDetect.sheet; monthAuto=monthDetect.sheet;
+    if(cur!==monthDetect.sheet) loadKisFree();
+  }
+  showMonthHint();
+}
+function showMonthHint(){
+  const el=document.getElementById('monthHint'), cur=document.getElementById('monthInput').value.trim();
+  const d=monthDetect; let msg='', warn=false;
+  if(!d){ el.classList.add('hidden'); return; }
+  if(d.err){ msg=d.err; warn=true; }
+  else if(cur&&cur!==d.sheet){ msg=`⚠️ 파일1 발송일은 ${d.sheet}인데 지금 ${cur}로 입력돼 있어요. 맞는지 확인하세요.`; warn=true; }
+  else if(cur===d.sheet){ msg=`파일1 발송일 기준 ${d.sheet} 자동 인식`+(d.other?` · ⚠️ 다른 달 발송일 ${d.other}건 섞임`:''); warn=!!d.other; }
+  el.textContent=msg; el.style.color=warn?'var(--orange)':''; el.style.fontWeight=warn?'600':'';
+  el.classList.toggle('hidden',!msg);
+}
 // 에이스아이피 파일(파일1)의 79*70 박스·금액 → 무상분 차감액
 function calcKisFree(rows1,free){
   let qty=0, amt=0;
